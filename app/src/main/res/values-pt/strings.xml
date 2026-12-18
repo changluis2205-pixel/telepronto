@@ -21,7 +21,7 @@
     <string name="cd_back">Voltar</string>
     <string name="hint_body">Escreva ou cole seu roteiro aqui…</string>
     <string name="hint_title">Título do roteiro</string>
-    <string name="new">+ Novo</string>
+    <string name="new_btn">+ Novo</string>
     <string name="settings_title">Ajustes do teleprompter</string>
     <string name="band_height">Altura da faixa de texto</string>
     <string name="preview_sample">Assim seu roteiro vai aparecer enquanto você lê</string>

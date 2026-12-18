@@ -21,7 +21,7 @@
     <string name="cd_back">Volver</string>
     <string name="hint_body">Escribe o pega tu guion aquí…</string>
     <string name="hint_title">Título del guion</string>
-    <string name="new">+ Nuevo</string>
+    <string name="new_btn">+ Nuevo</string>
     <string name="settings_title">Ajustes del teleprompter</string>
     <string name="band_height">Alto de la franja de texto</string>
     <string name="preview_sample">Así se verá tu guion mientras lees</string>

@@ -21,7 +21,7 @@
     <string name="cd_back">Back</string>
     <string name="hint_body">Type or paste your script here…</string>
     <string name="hint_title">Script title</string>
-    <string name="new">+ New</string>
+    <string name="new_btn">+ New</string>
     <string name="settings_title">Teleprompter settings</string>
     <string name="band_height">Text strip height</string>
     <string name="preview_sample">This is how your script will look as you read</string>

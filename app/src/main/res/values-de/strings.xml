@@ -21,7 +21,7 @@
     <string name="cd_back">Zurück</string>
     <string name="hint_body">Schreibe oder füge dein Skript hier ein…</string>
     <string name="hint_title">Skripttitel</string>
-    <string name="new">+ Neu</string>
+    <string name="new_btn">+ Neu</string>
     <string name="settings_title">Teleprompter-Einstellungen</string>
     <string name="band_height">Höhe des Textstreifens</string>
     <string name="preview_sample">So sieht dein Skript beim Lesen aus</string>

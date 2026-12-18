@@ -21,7 +21,7 @@
     <string name="cd_back">Indietro</string>
     <string name="hint_body">Scrivi o incolla qui il tuo copione…</string>
     <string name="hint_title">Titolo del copione</string>
-    <string name="new">+ Nuovo</string>
+    <string name="new_btn">+ Nuovo</string>
     <string name="settings_title">Impostazioni del gobbo</string>
     <string name="band_height">Altezza della fascia di testo</string>
     <string name="preview_sample">Ecco come apparirà il tuo copione mentre leggi</string>

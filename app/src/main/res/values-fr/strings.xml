@@ -21,7 +21,7 @@
     <string name="cd_back">Retour</string>
     <string name="hint_body">Écrivez ou collez votre script ici…</string>
     <string name="hint_title">Titre du script</string>
-    <string name="new">+ Nouveau</string>
+    <string name="new_btn">+ Nouveau</string>
     <string name="settings_title">Réglages du prompteur</string>
     <string name="band_height">Hauteur de la bande de texte</string>
     <string name="preview_sample">Voici à quoi ressemblera votre script pendant la lecture</string>
