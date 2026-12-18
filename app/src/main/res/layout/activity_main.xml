@@ -59,7 +59,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="Lee, mira a cámara y graba"
+                        android:text="@string/tagline"
                         android:textColor="@color/muted"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -70,7 +70,7 @@
                     android:layout_height="52dp"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/tile_bg"
-                    android:contentDescription="Grabaciones"
+                    android:contentDescription="@string/recordings"
                     android:src="@drawable/ic_videos" />
             </LinearLayout>
 
@@ -85,7 +85,7 @@
                 android:paddingTop="10dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="10dp"
-                android:text="Gratis · Sin marca de agua · Sin cuentas"
+                android:text="@string/benefits"
                 android:gravity="center"
                 android:textColor="@color/accent"
                 android:textSize="13sp" />
@@ -103,7 +103,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:fontFamily="sans-serif-medium"
-                    android:text="Tus guiones"
+                    android:text="@string/your_scripts"
                     android:textColor="@color/ink"
                     android:textSize="17sp" />
 
@@ -112,7 +112,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="+ Nuevo"
+                    android:text="@string/new"
                     android:textColor="@color/accent" />
             </LinearLayout>
 
@@ -143,7 +143,7 @@
                     android:layout_height="wrap_content"
                     android:background="@null"
                     android:fontFamily="sans-serif-medium"
-                    android:hint="Título del guion"
+                    android:hint="@string/hint_title"
                     android:inputType="textCapSentences"
                     android:textColor="@color/ink"
                     android:textColorHint="@color/muted"
@@ -162,7 +162,7 @@
                     android:layout_height="wrap_content"
                     android:background="@null"
                     android:gravity="top|start"
-                    android:hint="Escribe o pega tu guion aquí…"
+                    android:hint="@string/hint_body"
                     android:inputType="textMultiLine|textCapSentences"
                     android:lineSpacingMultiplier="1.3"
                     android:minLines="8"
@@ -190,7 +190,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Importar .txt"
+                    android:text="@string/import_txt"
                     android:textColor="@color/ink" />
 
                 <Space
@@ -203,7 +203,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Borrar guion"
+                    android:text="@string/delete_script"
                     android:textColor="@color/muted" />
             </LinearLayout>
 
@@ -230,7 +230,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
-                        android:text="Ajustes del teleprompter"
+                        android:text="@string/settings_title"
                         android:textColor="@color/ink"
                         android:textSize="16sp" />
 
@@ -238,7 +238,7 @@
                         android:id="@+id/settingsChevron"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:contentDescription="Mostrar ajustes"
+                        android:contentDescription="@string/cd_show_settings"
                         android:src="@drawable/ic_expand"
                         app:tint="@color/muted" />
                 </LinearLayout>
@@ -251,7 +251,7 @@
                     android:paddingBottom="14dp"
                     android:visibility="gone">
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="Tamaño de letra" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/font_size" />
                     <com.google.android.material.slider.Slider
                         android:id="@+id/sFont"
                         android:layout_width="match_parent"
@@ -260,7 +260,7 @@
                         android:valueFrom="18"
                         android:valueTo="72" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Velocidad de desplazamiento" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/scroll_speed" />
                     <com.google.android.material.slider.Slider
                         android:id="@+id/sSpeed"
                         android:layout_width="match_parent"
@@ -269,7 +269,7 @@
                         android:valueFrom="1"
                         android:valueTo="20" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Margen a los lados" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/side_margin" />
                     <com.google.android.material.slider.Slider
                         android:id="@+id/sMargin"
                         android:layout_width="match_parent"
@@ -278,7 +278,7 @@
                         android:valueFrom="0"
                         android:valueTo="30" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Alto de la franja de texto" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/band_height" />
                     <com.google.android.material.slider.Slider
                         android:id="@+id/sArea"
                         android:layout_width="match_parent"
@@ -287,7 +287,7 @@
                         android:valueFrom="25"
                         android:valueTo="70" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color del texto" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/text_color" />
                     <LinearLayout
                         android:id="@+id/textColors"
                         android:layout_width="match_parent"
@@ -295,7 +295,7 @@
                         android:layout_marginTop="8dp"
                         android:orientation="horizontal" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color de fondo de la franja" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/band_color" />
                     <LinearLayout
                         android:id="@+id/bandColors"
                         android:layout_width="match_parent"
@@ -303,7 +303,7 @@
                         android:layout_marginTop="8dp"
                         android:orientation="horizontal" />
 
-                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color al llegar a la línea de lectura (el primero = sin cambio)" />
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/hl_color" />
                     <LinearLayout
                         android:id="@+id/hlColors"
                         android:layout_width="match_parent"
@@ -316,7 +316,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Mantener pintado lo ya leído (estilo karaoke)" />
+                        android:text="@string/hl_keep" />
 
                     <TextView
                         android:id="@+id/colorPreview"
@@ -324,7 +324,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:padding="16dp"
-                        android:text="Así se verá tu guion mientras lees"
+                        android:text="@string/preview_sample"
                         android:textSize="18sp"
                         android:fontFamily="sans-serif-medium" />
 
@@ -333,31 +333,31 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Calidad liviana (videos más chicos, ideal para redes)" />
+                        android:text="@string/light_quality" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swFront"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Empezar con cámara frontal" />
+                        android:text="@string/front_cam" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swCountdown"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Cuenta regresiva de 3 segundos" />
+                        android:text="@string/countdown" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swMirror"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Texto en espejo (para vidrio de teleprompter)" />
+                        android:text="@string/mirror" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Control remoto: un botón Bluetooth de selfie o los botones de volumen. Volumen + pausa o sigue el texto; Volumen − inicia o detiene la grabación."
+                        android:text="@string/remote_help"
                         android:textColor="@color/muted"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -386,8 +386,8 @@
             android:gravity="center"
             android:orientation="vertical">
 
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_play" android:contentDescription="Ensayar" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Ensayar" android:textColor="@color/ink" android:textSize="11sp" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_play" android:contentDescription="@string/practice" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/practice" android:textColor="@color/ink" android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -401,8 +401,8 @@
             android:gravity="center"
             android:orientation="vertical">
 
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_mic" android:contentDescription="Audio" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Audio" android:textColor="@color/ink" android:textSize="11sp" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_mic" android:contentDescription="@string/cd_audio" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/kind_audio" android:textColor="@color/ink" android:textSize="11sp" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -412,7 +412,7 @@
             android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:maxLines="1"
-            android:text="●  Grabar"
+            android:text="@string/record_btn"
             android:textSize="17sp"
             android:textStyle="bold"
             app:cornerRadius="18dp" />

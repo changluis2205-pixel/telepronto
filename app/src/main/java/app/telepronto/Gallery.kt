@@ -53,7 +53,7 @@ object Gallery {
                     while (c.moveToNext()) {
                         out += VideoItem(
                             ContentUris.withAppendedId(base(audio), c.getLong(0)),
-                            c.getString(1) ?: "Grabación", c.getLong(2), c.getLong(3), c.getLong(4), audio
+                            c.getString(1) ?: ctx.getString(R.string.recording_default), c.getLong(2), c.getLong(3), c.getLong(4), audio
                         )
                     }
                 }

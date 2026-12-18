@@ -116,10 +116,10 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (audioMode) { if (r[Manifest.permission.RECORD_AUDIO] == false) toast("Sin micrófono no se puede grabar audio"); return@registerForActivityResult }
+        if (audioMode) { if (r[Manifest.permission.RECORD_AUDIO] == false) toast(getString(R.string.no_mic_audio)); return@registerForActivityResult }
         if (r[Manifest.permission.CAMERA] == true || has(Manifest.permission.CAMERA)) startCamera()
-        else toast("Sin permiso de cámara: puedes ensayar, pero no grabar")
-        if (r[Manifest.permission.RECORD_AUDIO] == false) toast("Sin micrófono: el video se grabará sin sonido")
+        else toast(getString(R.string.no_cam))
+        if (r[Manifest.permission.RECORD_AUDIO] == false) toast(getString(R.string.no_mic_video))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -298,7 +298,7 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private fun updateLabels() {
-        speedTv.text = "Vel ${settings.speed}"
+        speedTv.text = getString(R.string.speed_label, settings.speed)
         sizeTv.text = "Aa ${settings.fontSize}"
     }
 
@@ -328,7 +328,7 @@ class PrompterActivity : AppCompatActivity() {
             provider.unbindAll()
             provider.bindToLifecycle(this, selector, pv, vc)
         } catch (e: Exception) {
-            toast("No se pudo abrir la cámara")
+            toast(getString(R.string.cam_error))
         }
     }
 
@@ -337,8 +337,8 @@ class PrompterActivity : AppCompatActivity() {
     private fun onRecPressed() {
         if (counting || reviewLayer.visibility == View.VISIBLE) return
         if (isRecording()) { stopRecording(); return }
-        if (audioMode && !has(Manifest.permission.RECORD_AUDIO)) { toast("Falta el permiso de micrófono"); return }
-        if (!practice && !audioMode && videoCapture == null) { toast("La cámara aún no está lista"); return }
+        if (audioMode && !has(Manifest.permission.RECORD_AUDIO)) { toast(getString(R.string.need_mic)); return }
+        if (!practice && !audioMode && videoCapture == null) { toast(getString(R.string.cam_not_ready)); return }
         setScrolling(false)
         toTop()
         if (settings.countdown) countdown(3) else begin()
@@ -384,7 +384,7 @@ class PrompterActivity : AppCompatActivity() {
                 is VideoRecordEvent.Finalize -> {
                     recording = null
                     if (!ev.hasError() || take.length() > 0) showReview()
-                    else toast("No se pudo grabar el video (error ${ev.error})")
+                    else toast(getString(R.string.rec_error, ev.error))
                     timerTv.visibility = View.GONE
                     setRecUi(false)
                     setScrolling(false)
@@ -399,8 +399,8 @@ class PrompterActivity : AppCompatActivity() {
     private fun showReview() {
         reviewLayer.visibility = View.VISIBLE
         btnSave.isEnabled = true
-        btnSave.text = "Guardar en galería"
-        reviewTitle.text = if (audioMode) "Escucha tu audio" else "Revisa tu toma"
+        btnSave.setText(R.string.save_gallery)
+        reviewTitle.setText(if (audioMode) R.string.review_audio else R.string.review_take)
         reviewVideo.setVideoURI(Uri.fromFile(currentTake))
         reviewVideo.setOnPreparedListener { it.isLooping = true; reviewVideo.start() }
     }
@@ -414,18 +414,18 @@ class PrompterActivity : AppCompatActivity() {
 
     private fun saveTake() {
         btnSave.isEnabled = false
-        btnSave.text = "Guardando…"
+        btnSave.setText(R.string.saving)
         reviewVideo.pause()
         Thread {
             val ok = Gallery.save(this, currentTake, audio = audioMode) != null
             runOnUiThread {
                 if (ok) {
-                    toast(if (audioMode) "Audio guardado en Mis grabaciones" else "Video guardado en Mis grabaciones")
+                    toast(getString(if (audioMode) R.string.audio_saved else R.string.video_saved))
                     closeReview()
                 } else {
-                    toast("No se pudo guardar. Intenta de nuevo.")
+                    toast(getString(R.string.save_error))
                     btnSave.isEnabled = true
-                    btnSave.text = "Guardar en galería"
+                    btnSave.setText(R.string.save_gallery)
                 }
             }
         }.start()
@@ -447,7 +447,7 @@ class PrompterActivity : AppCompatActivity() {
             r.prepare()
             r.start()
         } catch (e: Exception) {
-            r.release(); toast("No se pudo iniciar el micrófono"); return
+            r.release(); toast(getString(R.string.mic_error)); return
         }
         audioRec = r
         recStart = SystemClock.elapsedRealtime()
@@ -465,7 +465,7 @@ class PrompterActivity : AppCompatActivity() {
         timerTv.visibility = View.GONE
         setRecUi(false)
         setScrolling(false)
-        if (ok && takeAudio.length() > 0) showReview() else toast("La grabación fue muy corta")
+        if (ok && takeAudio.length() > 0) showReview() else toast(getString(R.string.too_short))
     }
 
     private fun stopRecording() {

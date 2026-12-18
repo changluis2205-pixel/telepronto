@@ -19,7 +19,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Volver"
+            android:contentDescription="@string/cd_back"
             android:src="@drawable/ic_back" />
 
         <TextView
@@ -38,7 +38,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Compartir"
+            android:contentDescription="@string/share"
             android:src="@drawable/ic_share" />
     </LinearLayout>
 
@@ -83,7 +83,7 @@
                 style="@style/Pill"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
-                android:contentDescription="Reproducir o pausar"
+                android:contentDescription="@string/cd_play"
                 android:src="@drawable/ic_pause" />
 
             <TextView
@@ -100,7 +100,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Mueve los extremos para elegir qué parte conservar"
+            android:text="@string/trim_help"
             android:textColor="@color/muted"
             android:textSize="13sp" />
 
@@ -113,7 +113,7 @@
             android:id="@+id/saveCut"
             android:layout_width="match_parent"
             android:layout_height="58dp"
-            android:text="Guardar recorte como nuevo"
+            android:text="@string/save_cut"
             android:textSize="16sp" />
     </LinearLayout>
 </LinearLayout>

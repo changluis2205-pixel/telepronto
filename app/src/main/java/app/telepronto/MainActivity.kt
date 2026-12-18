@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
             val txt = try {
                 contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             } catch (e: Exception) { null }
-            if (txt.isNullOrBlank()) toast("No se pudo leer el archivo") else newScript("Importado", txt)
+            if (txt.isNullOrBlank()) toast(getString(R.string.err_read_file)) else newScript(getString(R.string.imported), txt)
         }
     }
 
@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
         bodyEt = findViewById(R.id.body)
         statsTv = findViewById(R.id.stats)
 
-        if (store.all().isEmpty()) store.upsert(Script.create("Mi primer guion", WELCOME))
+        if (store.all().isEmpty()) store.upsert(Script.create(getString(R.string.first_script), getString(R.string.welcome)))
         open(store.get(settings.lastScriptId) ?: store.all().first())
         handleShare(intent)
 
@@ -69,7 +69,7 @@ class MainActivity : AppCompatActivity() {
             body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
             chevron.animate().rotation(if (open) 180f else 0f).setDuration(180).start()
         }
-        findViewById<Button>(R.id.btnNew).setOnClickListener { newScript("Nuevo guion", "") }
+        findViewById<Button>(R.id.btnNew).setOnClickListener { newScript(getString(R.string.new_script), "") }
         findViewById<Button>(R.id.btnImport).setOnClickListener { openDoc.launch(arrayOf("text/*")) }
         findViewById<Button>(R.id.btnDelete).setOnClickListener { confirmDelete() }
         findViewById<android.view.View>(R.id.btnPractice).setOnClickListener { launch(true) }
@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleShare(i: Intent?) {
         if (i?.action == Intent.ACTION_SEND) {
             val t = i.getStringExtra(Intent.EXTRA_TEXT)
-            if (!t.isNullOrBlank()) newScript(i.getStringExtra(Intent.EXTRA_SUBJECT) ?: "Compartido", t)
+            if (!t.isNullOrBlank()) newScript(i.getStringExtra(Intent.EXTRA_SUBJECT) ?: getString(R.string.shared), t)
             i.action = null
         }
     }
@@ -145,7 +145,7 @@ class MainActivity : AppCompatActivity() {
                     setStroke((if (selected) 3 * d else 1 * d).toInt(), if (selected) 0xFF5EE6B8.toInt() else 0x55FFFFFF)
                 }
             }
-            v.contentDescription = "Color"
+            v.contentDescription = getString(R.string.color)
             v.layoutParams = android.widget.LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply {
                 marginEnd = (12 * d).toInt()
             }
@@ -161,11 +161,13 @@ class MainActivity : AppCompatActivity() {
     private fun updatePreview() {
         val p = findViewById<TextView>(R.id.colorPreview)
         p.setTextColor(settings.textColor)
-        val sample = "Así se verá tu guion mientras lees"
+        val sample = getString(R.string.preview_sample)
         val sp = android.text.SpannableString(sample)
-        if (settings.hlColor != 0) {
-            val a = if (settings.hlKeep) 0 else sample.indexOf("guion")
-            sp.setSpan(android.text.style.ForegroundColorSpan(settings.hlColor), a, sample.indexOf(" mientras"), 0)
+        val words = Regex("\\S+").findAll(sample).toList()
+        if (settings.hlColor != 0 && words.size >= 4) {
+            val a = if (settings.hlKeep) 0 else words[words.size / 3].range.first
+            val b = words[words.size / 3 + 1].range.last + 1
+            sp.setSpan(android.text.style.ForegroundColorSpan(settings.hlColor), a, b, 0)
         }
         p.text = sp
         p.background = android.graphics.drawable.GradientDrawable().apply {
@@ -200,7 +202,7 @@ class MainActivity : AppCompatActivity() {
         chips.removeAllViews()
         for (s in store.all().sortedByDescending { it.updated }) {
             val c = Chip(this)
-            c.text = s.title.ifBlank { "Sin título" }
+            c.text = s.title.ifBlank { getString(R.string.untitled) }
             c.isCheckable = true
             c.isChecked = s.id == current?.id
             c.setOnClickListener {
@@ -215,19 +217,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStats() {
         val words = bodyEt.text.split(Regex("\\s+")).count { it.isNotBlank() }
-        val secs = (words / 140f * 60f).roundToInt()
-        statsTv.text = "$words palabras  ·  ≈ ${secs / 60}:${"%02d".format(secs % 60)} min a ritmo natural"
+        val secs = (words / resources.getInteger(R.integer.wpm).toFloat() * 60f).roundToInt()
+        statsTv.text = getString(R.string.stats, words, "${secs / 60}:${"%02d".format(secs % 60)}")
     }
 
     private fun confirmDelete() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("¿Borrar este guion?")
-            .setMessage("No se puede deshacer.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Borrar") { _, _ ->
+            .setTitle(R.string.delete_script_q)
+            .setMessage(R.string.cant_undo)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.erase) { _, _ ->
                 current?.let { store.delete(it.id) }
                 current = null
-                if (store.all().isEmpty()) store.upsert(Script.create("Nuevo guion", ""))
+                if (store.all().isEmpty()) store.upsert(Script.create(getString(R.string.new_script), ""))
                 open(store.all().maxBy { it.updated })
             }
             .show()
@@ -236,7 +238,7 @@ class MainActivity : AppCompatActivity() {
     private fun launch(practice: Boolean, audio: Boolean = false) {
         persist()
         val s = current ?: return
-        if (s.body.isBlank()) { toast("Escribe tu guion primero"); return }
+        if (s.body.isBlank()) { toast(getString(R.string.write_first)); return }
         startActivity(
             Intent(this, PrompterActivity::class.java)
                 .putExtra("id", s.id)
@@ -247,11 +249,4 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    companion object {
-        const val WELCOME = "Hola. Este es tu teleprompter.\n\n" +
-            "Escribe o pega tu guion, elige el tamaño de letra y la velocidad, y toca Grabar.\n\n" +
-            "Mientras grabas, toca el texto para pausarlo o seguir. Arrástralo con el dedo para retroceder o adelantar.\n\n" +
-            "Al terminar puedes revisar la toma y elegir Guardar o Repetir. Tus videos quedan en Mis videos, sin marca de agua.\n\n" +
-            "Mira la franja verde a la izquierda: esa es tu línea de lectura. Lee siempre a esa altura, cerca de la cámara, y tus ojos parecerán mirar al público."
-    }
 }

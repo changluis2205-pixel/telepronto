@@ -101,14 +101,14 @@ class VideoActivity : AppCompatActivity() {
     }
 
     private fun updateTimes() {
-        times.text = "Inicio ${Gallery.time(start.toLong())}  ·  Fin ${Gallery.time(end.toLong())}  ·  Queda ${Gallery.time((end - start).toLong())}"
+        times.text = getString(R.string.trim_times, Gallery.time(start.toLong()), Gallery.time(end.toLong()), Gallery.time((end - start).toLong()))
     }
 
     private fun exportCut() {
         pause()
         saveCut.isEnabled = false
         range.isEnabled = false
-        saveCut.text = "Recortando…"
+        saveCut.setText(R.string.trimming)
         val out = File(cacheDir, if (audio) "recorte.m4a" else "recorte.mp4")
         if (out.exists()) out.delete()
         val item = MediaItem.Builder()
@@ -127,14 +127,14 @@ class VideoActivity : AppCompatActivity() {
                         val saved = Gallery.save(this@VideoActivity, out, "_recorte", audio) != null
                         out.delete()
                         runOnUiThread {
-                            toast(if (saved) "Recorte guardado en Grabaciones" else "No se pudo guardar el recorte")
+                            toast(getString(if (saved) R.string.trim_saved else R.string.trim_save_error))
                             if (saved) finish() else resetButton()
                         }
                     }.start()
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    toast("No se pudo recortar")
+                    toast(getString(R.string.trim_error))
                     resetButton()
                 }
             })
@@ -143,7 +143,7 @@ class VideoActivity : AppCompatActivity() {
     }
 
     private fun resetButton() {
-        saveCut.text = "Guardar recorte como nuevo"
+        saveCut.setText(R.string.save_cut)
         saveCut.isEnabled = true
         range.isEnabled = true
     }

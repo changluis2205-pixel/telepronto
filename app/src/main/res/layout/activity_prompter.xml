@@ -100,7 +100,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageButton android:id="@+id/speedDown" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_minus" android:contentDescription="Más lento" />
+            <ImageButton android:id="@+id/speedDown" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_minus" android:contentDescription="@string/cd_slower" />
             <TextView
                 android:id="@+id/speedTv"
                 android:layout_width="78dp"
@@ -110,11 +110,11 @@
                 android:shadowRadius="6"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp" />
-            <ImageButton android:id="@+id/speedUp" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_plus" android:contentDescription="Más rápido" />
+            <ImageButton android:id="@+id/speedUp" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_plus" android:contentDescription="@string/cd_faster" />
 
             <Space android:layout_width="22dp" android:layout_height="1dp" />
 
-            <ImageButton android:id="@+id/sizeDown" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_minus" android:contentDescription="Letra más chica" />
+            <ImageButton android:id="@+id/sizeDown" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_minus" android:contentDescription="@string/cd_smaller" />
             <TextView
                 android:id="@+id/sizeTv"
                 android:layout_width="64dp"
@@ -124,7 +124,7 @@
                 android:shadowRadius="6"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp" />
-            <ImageButton android:id="@+id/sizeUp" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_plus" android:contentDescription="Letra más grande" />
+            <ImageButton android:id="@+id/sizeUp" style="@style/Pill" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_plus" android:contentDescription="@string/cd_bigger" />
         </LinearLayout>
 
         <LinearLayout
@@ -134,8 +134,8 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageButton android:id="@+id/close" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_close" android:contentDescription="Cerrar" />
-            <ImageButton android:id="@+id/restart" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:layout_marginStart="14dp" android:src="@drawable/ic_restart" android:contentDescription="Volver al inicio" />
+            <ImageButton android:id="@+id/close" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_close" android:contentDescription="@string/cd_close" />
+            <ImageButton android:id="@+id/restart" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:layout_marginStart="14dp" android:src="@drawable/ic_restart" android:contentDescription="@string/cd_to_top" />
 
             <FrameLayout
                 android:id="@+id/rec"
@@ -144,7 +144,7 @@
                 android:layout_marginStart="18dp"
                 android:layout_marginEnd="18dp"
                 android:background="@drawable/rec_ring"
-                android:contentDescription="Grabar">
+                android:contentDescription="@string/cd_record">
 
                 <View
                     android:id="@+id/recInner"
@@ -154,8 +154,8 @@
                     android:background="@drawable/rec_dot" />
             </FrameLayout>
 
-            <ImageButton android:id="@+id/playPause" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:layout_marginEnd="14dp" android:src="@drawable/ic_play" android:contentDescription="Pausar o seguir" />
-            <ImageButton android:id="@+id/flip" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_flip" android:contentDescription="Cambiar cámara" />
+            <ImageButton android:id="@+id/playPause" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:layout_marginEnd="14dp" android:src="@drawable/ic_play" android:contentDescription="@string/cd_playpause" />
+            <ImageButton android:id="@+id/flip" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_flip" android:contentDescription="@string/cd_flip" />
         </LinearLayout>
     </LinearLayout>
     <FrameLayout
@@ -182,7 +182,7 @@
             android:layout_gravity="top|center_horizontal"
             android:layout_marginTop="16dp"
             android:fontFamily="sans-serif-medium"
-            android:text="Revisa tu toma"
+            android:text="@string/review_take"
             android:textColor="#FFFFFF"
             android:textSize="18sp" />
 
@@ -199,7 +199,7 @@
                 android:layout_width="0dp"
                 android:layout_height="58dp"
                 android:layout_weight="1"
-                android:text="Repetir"
+                android:text="@string/retake"
                 android:textSize="16sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -208,7 +208,7 @@
                 android:layout_height="58dp"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1.4"
-                android:text="Guardar en galería"
+                android:text="@string/save_gallery"
                 android:textSize="16sp" />
         </LinearLayout>
     </FrameLayout>

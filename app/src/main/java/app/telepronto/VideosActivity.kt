@@ -43,7 +43,7 @@ class VideosActivity : AppCompatActivity() {
         if (r.resultCode == RESULT_OK) {
             // En Android 10 hay que volver a borrar tras recibir el permiso
             if (Build.VERSION.SDK_INT == 29) pendingDelete?.let { try { contentResolver.delete(it, null, null) } catch (e: Exception) { } }
-            toast("Eliminado")
+            toast(getString(R.string.deleted))
         }
         pendingDelete = null
         load()
@@ -86,7 +86,7 @@ class VideosActivity : AppCompatActivity() {
         count.text = if (items.isEmpty()) "" else items.size.toString()
         if (items.isEmpty()) {
             list.addView(TextView(this).apply {
-                text = "Todavía no tienes grabaciones.\nGraba un video o un audio y aparecerá aquí."
+                text = getString(R.string.empty_recordings)
                 setTextColor(0xFF9A9DAB.toInt())
                 textSize = 16f
                 gravity = Gravity.CENTER
@@ -94,13 +94,13 @@ class VideosActivity : AppCompatActivity() {
             })
             return
         }
-        val fmt = SimpleDateFormat("d MMM yyyy · HH:mm", Locale("es"))
+        val fmt = SimpleDateFormat("d MMM yyyy · HH:mm", Locale.getDefault())
         val inf = LayoutInflater.from(this)
         for (v in items) {
             val row = inf.inflate(R.layout.item_video, list, false)
             row.findViewById<TextView>(R.id.name).text = fmt.format(Date(v.added * 1000))
             row.findViewById<TextView>(R.id.meta).text =
-                (if (v.audio) "Audio" else "Video") + " · " + Gallery.size(v.size)
+                getString(if (v.audio) R.string.kind_audio else R.string.kind_video) + " · " + Gallery.size(v.size)
             row.findViewById<TextView>(R.id.duration).text = Gallery.time(v.durationMs)
             val thumb = row.findViewById<ImageView>(R.id.thumb)
             if (v.audio) {
@@ -131,10 +131,10 @@ class VideosActivity : AppCompatActivity() {
 
     private fun confirmDelete(v: VideoItem) {
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (v.audio) "¿Eliminar este audio?" else "¿Eliminar este video?")
-            .setMessage("Se borrará del teléfono. No se puede deshacer.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Eliminar") { _, _ -> delete(v.uri) }
+            .setTitle(if (v.audio) R.string.delete_audio_q else R.string.delete_video_q)
+            .setMessage(R.string.delete_msg)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ -> delete(v.uri) }
             .show()
     }
 
@@ -143,19 +143,19 @@ class VideosActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 30) {
                 // Si el archivo es nuestro se borra directo; si no, Android pide confirmar
                 val n = try { contentResolver.delete(uri, null, null) } catch (e: SecurityException) { 0 }
-                if (n > 0) { toast("Eliminado"); load(); return }
+                if (n > 0) { toast(getString(R.string.deleted)); load(); return }
                 val pi = MediaStore.createDeleteRequest(contentResolver, listOf(uri))
                 deleteReq.launch(IntentSenderRequest.Builder(pi.intentSender).build())
             } else {
                 contentResolver.delete(uri, null, null)
-                toast("Eliminado")
+                toast(getString(R.string.deleted))
                 load()
             }
         } catch (e: RecoverableSecurityException) {
             pendingDelete = uri
             deleteReq.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
         } catch (e: Exception) {
-            toast("No se pudo eliminar")
+            toast(getString(R.string.delete_error))
         }
     }
 
@@ -169,7 +169,7 @@ class VideosActivity : AppCompatActivity() {
                 .setType(if (audio) "audio/mp4" else "video/mp4")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            a.startActivity(Intent.createChooser(i, "Compartir"))
+            a.startActivity(Intent.createChooser(i, a.getString(R.string.share)))
         }
     }
 }

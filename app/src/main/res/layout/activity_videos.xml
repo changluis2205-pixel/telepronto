@@ -19,7 +19,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Volver"
+            android:contentDescription="@string/cd_back"
             android:src="@drawable/ic_back" />
 
         <TextView
@@ -28,7 +28,7 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:fontFamily="sans-serif-black"
-            android:text="Grabaciones"
+            android:text="@string/recordings"
             android:textColor="@color/ink"
             android:textSize="24sp" />
 
