@@ -22,7 +22,7 @@
             android:paddingEnd="20dp"
             android:paddingBottom="24dp">
 
-            <!-- Encabezado: logo + nombre + Mis videos -->
+            <!-- Encabezado: logo + nombre + Grabaciones -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -30,8 +30,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:contentDescription="Telepronto"
                     android:src="@drawable/logo_mark" />
 
@@ -46,26 +46,32 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-black"
+                        android:maxLines="1"
                         android:text="Telepronto"
                         android:textColor="@color/ink"
-                        android:textSize="26sp" />
+                        android:textSize="24sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="16sp"
+                        android:autoSizeMaxTextSize="24sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="Lee, mira a cámara y graba"
                         android:textColor="@color/muted"
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
+                <ImageButton
                     android:id="@+id/btnVideos"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Grabaciones"
-                    app:icon="@drawable/ic_videos"
-                    app:iconSize="18dp" />
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/tile_bg"
+                    android:contentDescription="Grabaciones"
+                    android:src="@drawable/ic_videos" />
             </LinearLayout>
 
             <!-- Banda de beneficios -->
@@ -79,7 +85,8 @@
                 android:paddingTop="10dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="10dp"
-                android:text="✓ Calidad completa gratis   ✓ Sin marca de agua   ✓ Sin cuentas"
+                android:text="Gratis · Sin marca de agua · Sin cuentas"
+                android:gravity="center"
                 android:textColor="@color/accent"
                 android:textSize="13sp" />
 
@@ -321,39 +328,52 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/surface"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp">
 
-        <com.google.android.material.button.MaterialButton
+        <LinearLayout
             android:id="@+id/btnPractice"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="60dp"
-            android:layout_weight="1"
-            android:text="Ensayar"
-            android:textSize="15sp" />
+            android:layout_width="72dp"
+            android:layout_height="64dp"
+            android:background="@drawable/tile_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-        <com.google.android.material.button.MaterialButton
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_play" android:contentDescription="Ensayar" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Ensayar" android:textColor="@color/ink" android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/btnAudio"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="60dp"
+            android:layout_width="72dp"
+            android:layout_height="64dp"
             android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:text="Audio"
-            android:textSize="15sp" />
+            android:background="@drawable/tile_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_mic" android:contentDescription="Audio" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Audio" android:textColor="@color/ink" android:textSize="11sp" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRecord"
             android:layout_width="0dp"
-            android:layout_height="60dp"
+            android:layout_height="64dp"
             android:layout_marginStart="10dp"
-            android:layout_weight="1.3"
+            android:layout_weight="1"
+            android:maxLines="1"
             android:text="●  Grabar"
             android:textSize="17sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:cornerRadius="18dp" />
     </LinearLayout>
 </LinearLayout>

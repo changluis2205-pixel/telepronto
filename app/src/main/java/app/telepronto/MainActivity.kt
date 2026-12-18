@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             updateStats()
         }
 
-        findViewById<Button>(R.id.btnVideos).setOnClickListener {
+        findViewById<android.view.View>(R.id.btnVideos).setOnClickListener {
             startActivity(Intent(this, VideosActivity::class.java))
         }
         val body = findViewById<android.view.View>(R.id.settingsBody)
@@ -72,9 +72,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnNew).setOnClickListener { newScript("Nuevo guion", "") }
         findViewById<Button>(R.id.btnImport).setOnClickListener { openDoc.launch(arrayOf("text/*")) }
         findViewById<Button>(R.id.btnDelete).setOnClickListener { confirmDelete() }
-        findViewById<Button>(R.id.btnPractice).setOnClickListener { launch(true) }
+        findViewById<android.view.View>(R.id.btnPractice).setOnClickListener { launch(true) }
         findViewById<Button>(R.id.btnRecord).setOnClickListener { launch(false) }
-        findViewById<Button>(R.id.btnAudio).setOnClickListener { launch(false, audio = true) }
+        findViewById<android.view.View>(R.id.btnAudio).setOnClickListener { launch(false, audio = true) }
 
         slider(R.id.sFont, settings.fontSize) { settings.fontSize = it }
         slider(R.id.sSpeed, settings.speed) { settings.speed = it }
