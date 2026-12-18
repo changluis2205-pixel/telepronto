@@ -303,13 +303,28 @@
                         android:layout_marginTop="8dp"
                         android:orientation="horizontal" />
 
+                    <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color al llegar a la línea de lectura (el primero = sin cambio)" />
+                    <LinearLayout
+                        android:id="@+id/hlColors"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swKeep"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Mantener pintado lo ya leído (estilo karaoke)" />
+
                     <TextView
                         android:id="@+id/colorPreview"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:padding="16dp"
-                        android:text="Así se verá tu guion"
+                        android:text="Así se verá tu guion mientras lees"
                         android:textSize="18sp"
                         android:fontFamily="sans-serif-medium" />
 

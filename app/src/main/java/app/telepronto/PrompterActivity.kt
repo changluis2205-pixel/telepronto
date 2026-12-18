@@ -100,6 +100,7 @@ class PrompterActivity : AppCompatActivity() {
                 if (pos >= max) { pos = max; setScrolling(false) }
                 scroll.scrollTo(0, pos.toInt())
             }
+            updateHighlight()
             lastFrame = t
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -166,7 +167,7 @@ class PrompterActivity : AppCompatActivity() {
         btnSave.setOnClickListener { saveTake() }
         btnRetake.setOnClickListener { closeReview() }
 
-        text.text = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
+        text.setText(ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: "", TextView.BufferType.SPANNABLE)
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
         if (settings.mirror) text.scaleX = -1f
         updateLabels()
@@ -229,6 +230,24 @@ class PrompterActivity : AppCompatActivity() {
         panel.requestLayout()
     }
 
+    // ---------- Color al llegar a la línea de lectura ----------
+
+    private val hlSpan by lazy { android.text.style.ForegroundColorSpan(settings.hlColor) }
+    private var hlLine = -1
+
+    private fun updateHighlight() {
+        if (settings.hlColor == 0) return
+        val layout = text.layout ?: return
+        val sp = text.text as? android.text.Spannable ?: return
+        val line = layout.getLineForVertical(scroll.scrollY + text.lineHeight / 2)
+        if (line == hlLine) return
+        hlLine = line
+        val start = if (settings.hlKeep) 0 else layout.getLineStart(line)
+        val end = layout.getLineEnd(line)
+        sp.removeSpan(hlSpan)
+        if (end > start) sp.setSpan(hlSpan, start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
     private fun dimColor(alpha: Int): Int = (settings.bandColor and 0x00FFFFFF) or (alpha shl 24)
 
     private fun pxPerSecond(): Float = settings.speed * 0.12f * text.textSize
@@ -274,6 +293,7 @@ class PrompterActivity : AppCompatActivity() {
         settings.fontSize = (settings.fontSize + d).coerceIn(18, 72)
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
         updateLabels()
+        hlLine = -1
         text.post { layoutPanel() }
     }
 

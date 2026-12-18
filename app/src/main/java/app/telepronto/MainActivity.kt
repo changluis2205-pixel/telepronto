@@ -123,6 +123,9 @@ class MainActivity : AppCompatActivity() {
         val bandOpts = intArrayOf(0xB3000000.toInt(), 0xE6000000.toInt(), 0xCC1B2A4A.toInt(), 0xCC2B1B3F.toInt(), 0xCC0F3B2E.toInt(), 0xE6F4F4F7.toInt())
         renderSwatches(findViewById(R.id.textColors), textOpts, { settings.textColor }) { settings.textColor = it }
         renderSwatches(findViewById(R.id.bandColors), bandOpts, { settings.bandColor }) { settings.bandColor = it }
+        val hlOpts = intArrayOf(0, 0xFFFFE066.toInt(), 0xFF5EE6B8.toInt(), 0xFF7CC8FF.toInt(), 0xFFFF9EC4.toInt(), 0xFFFF6B5E.toInt())
+        renderSwatches(findViewById(R.id.hlColors), hlOpts, { settings.hlColor }) { settings.hlColor = it }
+        switch(R.id.swKeep, settings.hlKeep) { settings.hlKeep = it; updatePreview() }
         updatePreview()
     }
 
@@ -134,8 +137,13 @@ class MainActivity : AppCompatActivity() {
             val selected = c == current()
             v.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(c or 0xFF000000.toInt())
-                setStroke((if (selected) 3 * d else 1 * d).toInt(), if (selected) 0xFF5EE6B8.toInt() else 0x55FFFFFF)
+                if (c == 0) {
+                    setColor(0)
+                    setStroke((if (selected) 3 * d else 2 * d).toInt(), if (selected) 0xFF5EE6B8.toInt() else 0xFF9A9DAB.toInt(), 6 * d, 4 * d)
+                } else {
+                    setColor(c or 0xFF000000.toInt())
+                    setStroke((if (selected) 3 * d else 1 * d).toInt(), if (selected) 0xFF5EE6B8.toInt() else 0x55FFFFFF)
+                }
             }
             v.contentDescription = "Color"
             v.layoutParams = android.widget.LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply {
@@ -153,6 +161,13 @@ class MainActivity : AppCompatActivity() {
     private fun updatePreview() {
         val p = findViewById<TextView>(R.id.colorPreview)
         p.setTextColor(settings.textColor)
+        val sample = "Así se verá tu guion mientras lees"
+        val sp = android.text.SpannableString(sample)
+        if (settings.hlColor != 0) {
+            val a = if (settings.hlKeep) 0 else sample.indexOf("guion")
+            sp.setSpan(android.text.style.ForegroundColorSpan(settings.hlColor), a, sample.indexOf(" mientras"), 0)
+        }
+        p.text = sp
         p.background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = 18 * resources.displayMetrics.density
             setColor(settings.bandColor)
