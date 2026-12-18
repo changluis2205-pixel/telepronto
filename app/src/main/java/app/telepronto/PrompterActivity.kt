@@ -1,0 +1,373 @@
+package app.telepronto
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.util.TypedValue
+import android.view.Choreographer
+import android.view.GestureDetector
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class PrompterActivity : AppCompatActivity() {
+
+    private lateinit var settings: Settings
+    private lateinit var root: FrameLayout
+    private lateinit var preview: PreviewView
+    private lateinit var panel: FrameLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var text: TextView
+    private lateinit var guide: View
+    private lateinit var timerTv: TextView
+    private lateinit var countdownTv: TextView
+    private lateinit var speedTv: TextView
+    private lateinit var sizeTv: TextView
+    private lateinit var recInner: View
+    private lateinit var playPause: ImageButton
+    private lateinit var flip: ImageButton
+
+    private var practice = false
+    private var useFront = true
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var recording: Recording? = null
+    private var recStart = 0L
+    private var counting = false
+
+    private var scrolling = false
+    private var touching = false
+    private var pos = 0f
+    private var lastFrame = 0L
+    private val main = Handler(Looper.getMainLooper())
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(t: Long) {
+            if (lastFrame != 0L && scrolling && !touching) {
+                val dt = (t - lastFrame) / 1_000_000_000f
+                pos += pxPerSecond() * dt
+                val max = (text.height - scroll.height).coerceAtLeast(0).toFloat()
+                if (pos >= max) { pos = max; setScrolling(false) }
+                scroll.scrollTo(0, pos.toInt())
+            }
+            lastFrame = t
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (recording == null) return
+            val s = ((SystemClock.elapsedRealtime() - recStart) / 1000).toInt()
+            timerTv.text = "● %02d:%02d".format(s / 60, s % 60)
+            main.postDelayed(this, 500)
+        }
+    }
+
+    private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r[Manifest.permission.CAMERA] == true || has(Manifest.permission.CAMERA)) startCamera()
+        else toast("Sin permiso de cámara: puedes ensayar, pero no grabar")
+        if (r[Manifest.permission.RECORD_AUDIO] == false) toast("Sin micrófono: el video se grabará sin sonido")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_prompter)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        settings = Settings(this)
+        practice = intent.getBooleanExtra("practice", false)
+        useFront = settings.front
+
+        root = findViewById(R.id.root)
+        preview = findViewById(R.id.preview)
+        panel = findViewById(R.id.panel)
+        scroll = findViewById(R.id.scroll)
+        text = findViewById(R.id.text)
+        guide = findViewById(R.id.guide)
+        timerTv = findViewById(R.id.timer)
+        countdownTv = findViewById(R.id.countdown)
+        speedTv = findViewById(R.id.speedTv)
+        sizeTv = findViewById(R.id.sizeTv)
+        recInner = findViewById(R.id.recInner)
+        playPause = findViewById(R.id.playPause)
+        flip = findViewById(R.id.flip)
+
+        text.text = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
+        if (settings.mirror) text.scaleX = -1f
+        updateLabels()
+
+        root.post { layoutPanel() }
+
+        setupTouch()
+        findViewById<View>(R.id.close).setOnClickListener { finish() }
+        findViewById<View>(R.id.restart).setOnClickListener { toTop() }
+        findViewById<View>(R.id.rec).setOnClickListener { onRecPressed() }
+        playPause.setOnClickListener { setScrolling(!scrolling) }
+        findViewById<View>(R.id.speedDown).setOnClickListener { changeSpeed(-1) }
+        findViewById<View>(R.id.speedUp).setOnClickListener { changeSpeed(1) }
+        findViewById<View>(R.id.sizeDown).setOnClickListener { changeSize(-2) }
+        findViewById<View>(R.id.sizeUp).setOnClickListener { changeSize(2) }
+        flip.setOnClickListener {
+            if (recording == null && !practice) {
+                useFront = !useFront
+                bindCamera()
+            }
+        }
+
+        if (practice) {
+            flip.visibility = View.GONE
+            preview.visibility = View.GONE
+            root.setBackgroundColor(0xFF0E0F13.toInt())
+        } else {
+            val need = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            if (need.all { has(it) }) startCamera() else askPerms.launch(need)
+        }
+
+        Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+    // ---------- Texto ----------
+
+    /** Ubica el texto arriba, pegado a la cámara, con la línea de lectura a un tercio. */
+    private fun layoutPanel() {
+        val h = if (practice) root.height else root.height * settings.area / 100
+        panel.layoutParams = panel.layoutParams.apply { height = h }
+        val side = root.width * settings.margin / 100 + dp(20)
+        val readLine = h / 3
+        text.setPadding(side, readLine, side, h)
+        (guide.layoutParams as FrameLayout.LayoutParams).topMargin = readLine + dp(2)
+        guide.requestLayout()
+        panel.requestLayout()
+    }
+
+    private fun pxPerSecond(): Float = settings.speed * 0.06f * text.textSize
+
+    private fun setScrolling(on: Boolean) {
+        if (on) pos = scroll.scrollY.toFloat()
+        scrolling = on
+        playPause.setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
+    }
+
+    private fun toTop() {
+        pos = 0f
+        scroll.scrollTo(0, 0)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupTouch() {
+        val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                setScrolling(!scrolling)
+                return true
+            }
+        })
+        scroll.setOnTouchListener { _, e ->
+            gd.onTouchEvent(e)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> touching = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touching = false
+                    scroll.post { pos = scroll.scrollY.toFloat() }
+                }
+            }
+            false
+        }
+    }
+
+    private fun changeSpeed(d: Int) {
+        settings.speed = (settings.speed + d).coerceIn(1, 20)
+        updateLabels()
+    }
+
+    private fun changeSize(d: Int) {
+        settings.fontSize = (settings.fontSize + d).coerceIn(18, 72)
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
+        updateLabels()
+    }
+
+    private fun updateLabels() {
+        speedTv.text = "Vel ${settings.speed}"
+        sizeTv.text = "Aa ${settings.fontSize}"
+    }
+
+    // ---------- Cámara ----------
+
+    private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun startCamera() {
+        val f = ProcessCameraProvider.getInstance(this)
+        f.addListener({
+            cameraProvider = f.get()
+            bindCamera()
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun bindCamera() {
+        val provider = cameraProvider ?: return
+        val pv = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+        val quality = QualitySelector.fromOrderedList(
+            listOf(Quality.FHD, Quality.HD, Quality.SD),
+            FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+        )
+        val vc = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(quality).build())
+        videoCapture = vc
+        val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        try {
+            provider.unbindAll()
+            provider.bindToLifecycle(this, selector, pv, vc)
+        } catch (e: Exception) {
+            toast("No se pudo abrir la cámara")
+        }
+    }
+
+    // ---------- Grabación ----------
+
+    private fun onRecPressed() {
+        if (counting) return
+        if (recording != null) { stopRecording(); return }
+        if (!practice && videoCapture == null) { toast("La cámara aún no está lista"); return }
+        setScrolling(false)
+        toTop()
+        if (settings.countdown) countdown(3) else begin()
+    }
+
+    private fun countdown(n: Int) {
+        counting = true
+        countdownTv.visibility = View.VISIBLE
+        countdownTv.text = n.toString()
+        countdownTv.scaleX = 1.4f; countdownTv.scaleY = 1.4f; countdownTv.alpha = 0f
+        countdownTv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300).start()
+        main.postDelayed({
+            if (isFinishing) return@postDelayed
+            if (n > 1) countdown(n - 1) else {
+                countdownTv.visibility = View.GONE
+                counting = false
+                begin()
+            }
+        }, 1000)
+    }
+
+    private fun begin() {
+        if (practice) { setScrolling(true); return }
+        startRecording()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startRecording() {
+        val vc = videoCapture ?: return
+        val name = "Telepronto_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Telepronto")
+        }
+        val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+            .setContentValues(values)
+            .build()
+        var pending = vc.output.prepareRecording(this, out)
+        if (has(Manifest.permission.RECORD_AUDIO)) pending = pending.withAudioEnabled()
+        recording = pending.start(ContextCompat.getMainExecutor(this)) { ev ->
+            when (ev) {
+                is VideoRecordEvent.Start -> {
+                    recStart = SystemClock.elapsedRealtime()
+                    timerTv.visibility = View.VISIBLE
+                    main.post(tick)
+                    setRecUi(true)
+                    setScrolling(true)
+                }
+                is VideoRecordEvent.Finalize -> {
+                    if (!ev.hasError()) toast("Video guardado en tu galería (Movies/Telepronto)")
+                    else toast("No se pudo guardar el video (error ${ev.error})")
+                    recording = null
+                    timerTv.visibility = View.GONE
+                    setRecUi(false)
+                    setScrolling(false)
+                }
+                else -> {}
+            }
+        }
+    }
+
+    private fun stopRecording() {
+        recording?.stop()
+    }
+
+    private fun setRecUi(on: Boolean) {
+        recInner.setBackgroundResource(if (on) R.drawable.rec_square else R.drawable.rec_dot)
+        val s = if (on) 0.55f else 1f
+        recInner.animate().scaleX(s).scaleY(s).setDuration(180).start()
+        flip.alpha = if (on) 0.35f else 1f
+    }
+
+    // ---------- Control remoto / teclas ----------
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                if (event.repeatCount == 0) setScrolling(!scrolling); true
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_CAMERA -> {
+                if (event.repeatCount == 0) onRecPressed(); true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP -> {
+                pos = (pos - text.lineHeight * 2).coerceAtLeast(0f); scroll.scrollTo(0, pos.toInt()); true
+            }
+            else -> super.onKeyDown(keyCode, event)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopRecording()
+        setScrolling(false)
+    }
+
+    override fun onDestroy() {
+        Choreographer.getInstance().removeFrameCallback(frame)
+        main.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+}

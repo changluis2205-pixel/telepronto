@@ -1,0 +1,187 @@
+package app.telepronto
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import kotlin.math.roundToInt
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var store: ScriptStore
+    private lateinit var settings: Settings
+    private lateinit var chips: ChipGroup
+    private lateinit var titleEt: EditText
+    private lateinit var bodyEt: EditText
+    private lateinit var statsTv: TextView
+    private var current: Script? = null
+    private var loading = false
+
+    private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val txt = try {
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            } catch (e: Exception) { null }
+            if (txt.isNullOrBlank()) toast("No se pudo leer el archivo") else newScript("Importado", txt)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        store = ScriptStore(this)
+        settings = Settings(this)
+        chips = findViewById(R.id.chips)
+        titleEt = findViewById(R.id.title)
+        bodyEt = findViewById(R.id.body)
+        statsTv = findViewById(R.id.stats)
+
+        if (store.all().isEmpty()) store.upsert(Script.create("Mi primer guion", WELCOME))
+        open(store.get(settings.lastScriptId) ?: store.all().first())
+        handleShare(intent)
+
+        titleEt.doAfterTextChanged {
+            if (!loading) { current?.title = it.toString(); persist(); renderChips() }
+        }
+        bodyEt.doAfterTextChanged {
+            if (!loading) { current?.body = it.toString(); persist() }
+            updateStats()
+        }
+
+        findViewById<Button>(R.id.btnNew).setOnClickListener { newScript("Nuevo guion", "") }
+        findViewById<Button>(R.id.btnImport).setOnClickListener { openDoc.launch(arrayOf("text/*")) }
+        findViewById<Button>(R.id.btnDelete).setOnClickListener { confirmDelete() }
+        findViewById<Button>(R.id.btnPractice).setOnClickListener { launch(true) }
+        findViewById<Button>(R.id.btnRecord).setOnClickListener { launch(false) }
+
+        slider(R.id.sFont, settings.fontSize) { settings.fontSize = it }
+        slider(R.id.sSpeed, settings.speed) { settings.speed = it }
+        slider(R.id.sMargin, settings.margin) { settings.margin = it }
+        slider(R.id.sArea, settings.area) { settings.area = it }
+        switch(R.id.swFront, settings.front) { settings.front = it }
+        switch(R.id.swCountdown, settings.countdown) { settings.countdown = it }
+        switch(R.id.swMirror, settings.mirror) { settings.mirror = it }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persist()
+    }
+
+    /** Permite compartir texto desde WhatsApp, Notas, Docs, etc. directo a Telepronto. */
+    private fun handleShare(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND) {
+            val t = i.getStringExtra(Intent.EXTRA_TEXT)
+            if (!t.isNullOrBlank()) newScript(i.getStringExtra(Intent.EXTRA_SUBJECT) ?: "Compartido", t)
+            i.action = null
+        }
+    }
+
+    private fun slider(id: Int, value: Int, onChange: (Int) -> Unit) {
+        val s = findViewById<Slider>(id)
+        s.value = value.toFloat().coerceIn(s.valueFrom, s.valueTo)
+        s.addOnChangeListener { _, v, _ -> onChange(v.roundToInt()) }
+    }
+
+    private fun switch(id: Int, value: Boolean, onChange: (Boolean) -> Unit) {
+        val s = findViewById<MaterialSwitch>(id)
+        s.isChecked = value
+        s.setOnCheckedChangeListener { _, c -> onChange(c) }
+    }
+
+    private fun open(s: Script) {
+        loading = true
+        current = s
+        titleEt.setText(s.title)
+        bodyEt.setText(s.body)
+        loading = false
+        settings.lastScriptId = s.id
+        renderChips()
+        updateStats()
+    }
+
+    private fun newScript(title: String, body: String) {
+        persist()
+        val s = Script.create(title, body)
+        store.upsert(s)
+        open(s)
+    }
+
+    private fun persist() {
+        current?.let { it.updated = System.currentTimeMillis(); store.upsert(it) }
+    }
+
+    private fun renderChips() {
+        chips.removeAllViews()
+        for (s in store.all().sortedByDescending { it.updated }) {
+            val c = Chip(this)
+            c.text = s.title.ifBlank { "Sin título" }
+            c.isCheckable = true
+            c.isChecked = s.id == current?.id
+            c.setOnClickListener {
+                if (s.id != current?.id) {
+                    persist()
+                    open(store.get(s.id) ?: s)
+                } else c.isChecked = true
+            }
+            chips.addView(c)
+        }
+    }
+
+    private fun updateStats() {
+        val words = bodyEt.text.split(Regex("\\s+")).count { it.isNotBlank() }
+        val secs = (words / 140f * 60f).roundToInt()
+        statsTv.text = "$words palabras  ·  ≈ ${secs / 60}:${"%02d".format(secs % 60)} min hablando a ritmo natural"
+    }
+
+    private fun confirmDelete() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("¿Borrar este guion?")
+            .setMessage("No se puede deshacer.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Borrar") { _, _ ->
+                current?.let { store.delete(it.id) }
+                current = null
+                if (store.all().isEmpty()) store.upsert(Script.create("Nuevo guion", ""))
+                open(store.all().maxBy { it.updated })
+            }
+            .show()
+    }
+
+    private fun launch(practice: Boolean) {
+        persist()
+        val s = current ?: return
+        if (s.body.isBlank()) { toast("Escribe tu guion primero"); return }
+        startActivity(
+            Intent(this, PrompterActivity::class.java)
+                .putExtra("id", s.id)
+                .putExtra("practice", practice)
+        )
+    }
+
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        const val WELCOME = "Hola. Este es tu teleprompter.\n\n" +
+            "Escribe o pega tu guion, elige el tamaño de letra y la velocidad, y toca Grabar.\n\n" +
+            "Mientras grabas, toca el texto para pausarlo o seguir. Arrástralo con el dedo para retroceder o adelantar.\n\n" +
+            "El video se guarda en tu galería, en la carpeta Movies/Telepronto, sin marca de agua.\n\n" +
+            "Mira la franja verde a la izquierda: esa es tu línea de lectura. Lee siempre a esa altura, cerca de la cámara, y tus ojos parecerán mirar al público."
+    }
+}
