@@ -21,13 +21,17 @@ import android.widget.ImageButton
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
+import android.widget.Button
+import android.net.Uri
+import java.io.File
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -59,6 +63,11 @@ class PrompterActivity : AppCompatActivity() {
     private lateinit var recInner: View
     private lateinit var playPause: ImageButton
     private lateinit var flip: ImageButton
+    private lateinit var reviewLayer: View
+    private lateinit var reviewVideo: VideoView
+    private lateinit var btnSave: Button
+    private lateinit var btnRetake: Button
+    private val take by lazy { File(cacheDir, "toma.mp4") }
 
     private var practice = false
     private var useFront = true
@@ -129,6 +138,12 @@ class PrompterActivity : AppCompatActivity() {
         recInner = findViewById(R.id.recInner)
         playPause = findViewById(R.id.playPause)
         flip = findViewById(R.id.flip)
+        reviewLayer = findViewById(R.id.reviewLayer)
+        reviewVideo = findViewById(R.id.reviewVideo)
+        btnSave = findViewById(R.id.btnSave)
+        btnRetake = findViewById(R.id.btnRetake)
+        btnSave.setOnClickListener { saveTake() }
+        btnRetake.setOnClickListener { closeReview() }
 
         text.text = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
@@ -262,7 +277,7 @@ class PrompterActivity : AppCompatActivity() {
     // ---------- Grabación ----------
 
     private fun onRecPressed() {
-        if (counting) return
+        if (counting || reviewLayer.visibility == View.VISIBLE) return
         if (recording != null) { stopRecording(); return }
         if (!practice && videoCapture == null) { toast("La cámara aún no está lista"); return }
         setScrolling(false)
@@ -294,15 +309,8 @@ class PrompterActivity : AppCompatActivity() {
     @SuppressLint("MissingPermission")
     private fun startRecording() {
         val vc = videoCapture ?: return
-        val name = "Telepronto_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Telepronto")
-        }
-        val out = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-            .setContentValues(values)
-            .build()
+        if (take.exists()) take.delete()
+        val out = FileOutputOptions.Builder(take).build()
         var pending = vc.output.prepareRecording(this, out)
         if (has(Manifest.permission.RECORD_AUDIO)) pending = pending.withAudioEnabled()
         recording = pending.start(ContextCompat.getMainExecutor(this)) { ev ->
@@ -315,9 +323,9 @@ class PrompterActivity : AppCompatActivity() {
                     setScrolling(true)
                 }
                 is VideoRecordEvent.Finalize -> {
-                    if (!ev.hasError()) toast("Video guardado en tu galería (Movies/Telepronto)")
-                    else toast("No se pudo guardar el video (error ${ev.error})")
                     recording = null
+                    if (!ev.hasError() || take.length() > 0) showReview()
+                    else toast("No se pudo grabar el video (error ${ev.error})")
                     timerTv.visibility = View.GONE
                     setRecUi(false)
                     setScrolling(false)
@@ -325,6 +333,56 @@ class PrompterActivity : AppCompatActivity() {
                 else -> {}
             }
         }
+    }
+
+    // ---------- Revisión antes de guardar ----------
+
+    private fun showReview() {
+        reviewLayer.visibility = View.VISIBLE
+        btnSave.isEnabled = true
+        btnSave.text = "Guardar en galería"
+        reviewVideo.setVideoURI(Uri.fromFile(take))
+        reviewVideo.setOnPreparedListener { it.isLooping = true; reviewVideo.start() }
+    }
+
+    private fun closeReview() {
+        reviewVideo.stopPlayback()
+        reviewLayer.visibility = View.GONE
+        take.delete()
+        toTop()
+    }
+
+    private fun saveTake() {
+        btnSave.isEnabled = false
+        btnSave.text = "Guardando…"
+        reviewVideo.pause()
+        Thread {
+            val ok = try {
+                val name = "Telepronto_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Telepronto")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)!!
+                contentResolver.openOutputStream(uri)!!.use { o -> take.inputStream().use { it.copyTo(o) } }
+                values.clear()
+                values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                true
+            } catch (e: Exception) { false }
+            runOnUiThread {
+                if (ok) {
+                    toast("Video guardado en tu galería (Movies/Telepronto)")
+                    closeReview()
+                } else {
+                    toast("No se pudo guardar. Intenta de nuevo.")
+                    btnSave.isEnabled = true
+                    btnSave.text = "Guardar en galería"
+                }
+            }
+        }.start()
     }
 
     private fun stopRecording() {

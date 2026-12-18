@@ -150,4 +150,57 @@
             <ImageButton android:id="@+id/flip" style="@style/Pill" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_flip" android:contentDescription="Cambiar cámara" />
         </LinearLayout>
     </LinearLayout>
+    <FrameLayout
+        android:id="@+id/reviewLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F20E0F13"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <VideoView
+            android:id="@+id/reviewVideo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:layout_marginTop="56dp"
+            android:layout_marginBottom="130dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="16dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Revisa tu toma"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="horizontal"
+            android:padding="20dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRetake"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_weight="1"
+                android:text="Repetir"
+                android:textSize="16sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSave"
+                android:layout_width="0dp"
+                android:layout_height="58dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1.4"
+                android:text="Guardar en galería"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>
