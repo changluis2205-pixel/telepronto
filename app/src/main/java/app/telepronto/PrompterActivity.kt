@@ -179,7 +179,7 @@ class PrompterActivity : AppCompatActivity() {
         panel.requestLayout()
     }
 
-    private fun pxPerSecond(): Float = settings.speed * 0.06f * text.textSize
+    private fun pxPerSecond(): Float = settings.speed * 0.12f * text.textSize
 
     private fun setScrolling(on: Boolean) {
         if (on) pos = scroll.scrollY.toFloat()
