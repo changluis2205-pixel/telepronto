@@ -143,6 +143,14 @@ class PrompterActivity : AppCompatActivity() {
         guide = findViewById(R.id.guide)
         dim = findViewById(R.id.dim)
         panel.clipToOutline = true
+        panel.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(26).toFloat()
+            setColor(settings.bandColor)
+            setStroke(dp(1), 0x1FFFFFFF)
+        }
+        text.setTextColor(settings.textColor)
+        // Con texto oscuro sobre fondo claro, la sombra se ve mal
+        if (android.graphics.Color.luminance(settings.textColor) < 0.3f) text.setShadowLayer(0f, 0f, 0f, 0)
         timerTv = findViewById(R.id.timer)
         countdownTv = findViewById(R.id.countdown)
         speedTv = findViewById(R.id.speedTv)
@@ -212,7 +220,7 @@ class PrompterActivity : AppCompatActivity() {
         dim.background = android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
             setColors(
-                intArrayOf(0xCC000000.toInt(), 0x00000000, 0x00000000, 0xB3000000.toInt()),
+                intArrayOf(dimColor(0xCC), dimColor(0x00), dimColor(0x00), dimColor(0xB3)),
                 floatArrayOf(0f, (readLine - dp(6)).toFloat() / h, focusEnd, 1f)
             )
         }
@@ -220,6 +228,8 @@ class PrompterActivity : AppCompatActivity() {
         guide.requestLayout()
         panel.requestLayout()
     }
+
+    private fun dimColor(alpha: Int): Int = (settings.bandColor and 0x00FFFFFF) or (alpha shl 24)
 
     private fun pxPerSecond(): Float = settings.speed * 0.12f * text.textSize
 

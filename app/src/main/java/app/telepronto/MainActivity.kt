@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
         slider(R.id.sSpeed, settings.speed) { settings.speed = it }
         slider(R.id.sMargin, settings.margin) { settings.margin = it }
         slider(R.id.sArea, settings.area) { settings.area = it }
+        setupColors()
         switch(R.id.swLight, settings.light) { settings.light = it }
         switch(R.id.swFront, settings.front) { settings.front = it }
         switch(R.id.swCountdown, settings.countdown) { settings.countdown = it }
@@ -115,6 +116,47 @@ class MainActivity : AppCompatActivity() {
         val s = findViewById<MaterialSwitch>(id)
         s.isChecked = value
         s.setOnCheckedChangeListener { _, c -> onChange(c) }
+    }
+
+    private fun setupColors() {
+        val textOpts = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFE066.toInt(), 0xFF5EE6B8.toInt(), 0xFF7CC8FF.toInt(), 0xFFFF9EC4.toInt(), 0xFF111111.toInt())
+        val bandOpts = intArrayOf(0xB3000000.toInt(), 0xE6000000.toInt(), 0xCC1B2A4A.toInt(), 0xCC2B1B3F.toInt(), 0xCC0F3B2E.toInt(), 0xE6F4F4F7.toInt())
+        renderSwatches(findViewById(R.id.textColors), textOpts, { settings.textColor }) { settings.textColor = it }
+        renderSwatches(findViewById(R.id.bandColors), bandOpts, { settings.bandColor }) { settings.bandColor = it }
+        updatePreview()
+    }
+
+    private fun renderSwatches(row: android.widget.LinearLayout, opts: IntArray, current: () -> Int, pick: (Int) -> Unit) {
+        row.removeAllViews()
+        val d = resources.displayMetrics.density
+        for (c in opts) {
+            val v = android.view.View(this)
+            val selected = c == current()
+            v.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(c or 0xFF000000.toInt())
+                setStroke((if (selected) 3 * d else 1 * d).toInt(), if (selected) 0xFF5EE6B8.toInt() else 0x55FFFFFF)
+            }
+            v.contentDescription = "Color"
+            v.layoutParams = android.widget.LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply {
+                marginEnd = (12 * d).toInt()
+            }
+            v.setOnClickListener {
+                pick(c)
+                renderSwatches(row, opts, current, pick)
+                updatePreview()
+            }
+            row.addView(v)
+        }
+    }
+
+    private fun updatePreview() {
+        val p = findViewById<TextView>(R.id.colorPreview)
+        p.setTextColor(settings.textColor)
+        p.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 18 * resources.displayMetrics.density
+            setColor(settings.bandColor)
+        }
     }
 
     private fun open(s: Script) {

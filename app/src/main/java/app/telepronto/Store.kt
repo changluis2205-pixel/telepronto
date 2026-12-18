@@ -50,6 +50,8 @@ class Settings(ctx: Context) {
     var speed: Int get() = int("speed", 6); set(v) = setInt("speed", v)
     var margin: Int get() = int("margin", 6); set(v) = setInt("margin", v)
     var area: Int get() = int("area", 42); set(v) = setInt("area", v)
+    var textColor: Int get() = int("textColor", 0xFFFFFFFF.toInt()); set(v) = setInt("textColor", v)
+    var bandColor: Int get() = int("bandColor", 0xB3000000.toInt()); set(v) = setInt("bandColor", v)
     var light: Boolean get() = bool("light", false); set(v) = setBool("light", v)
     var mirror: Boolean get() = bool("mirror", false); set(v) = setBool("mirror", v)
     var front: Boolean get() = bool("front", true); set(v) = setBool("front", v)
