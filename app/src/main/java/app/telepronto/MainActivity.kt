@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
         slider(R.id.sMargin, settings.margin) { settings.margin = it }
         slider(R.id.sArea, settings.area) { settings.area = it }
         setupColors()
+        switch(R.id.swVoice, settings.voice) { settings.voice = it }
         switch(R.id.swLight, settings.light) { settings.light = it }
         switch(R.id.swFront, settings.front) { settings.front = it }
         switch(R.id.swCountdown, settings.countdown) { settings.countdown = it }

@@ -92,4 +92,6 @@
     <string name="delete_msg">Será apagado do telefone. Não é possível desfazer.</string>
     <string name="delete_error">Não foi possível excluir</string>
     <integer name="wpm">140</integer>
+    <string name="voice_follow">Segue sua voz: o texto avança enquanto você fala e espera quando você para</string>
+    <string name="listening">Ouvindo…</string>
 </resources>

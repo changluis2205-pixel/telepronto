@@ -92,4 +92,6 @@
     <string name="delete_msg">It will be removed from the phone. This can\'t be undone.</string>
     <string name="delete_error">Couldn\'t delete</string>
     <integer name="wpm">150</integer>
+    <string name="voice_follow">Follow your voice: the text moves while you talk and waits when you stop</string>
+    <string name="listening">Listening…</string>
 </resources>

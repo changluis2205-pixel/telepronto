@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
@@ -86,6 +88,14 @@ class PrompterActivity : AppCompatActivity() {
     private var counting = false
 
     private var scrolling = false
+
+    // ---- Sigue tu voz ----
+    private var voiceOn = false
+    @Volatile private var lastVoiceAt = 0L
+    @Volatile private var noiseFloor = 0.02
+    private var gate = 1f
+    private var levelRec: AudioRecord? = null
+    @Volatile private var levelRunning = false
     private var touching = false
     private var pos = 0f
     private var lastFrame = 0L
@@ -95,7 +105,13 @@ class PrompterActivity : AppCompatActivity() {
         override fun doFrame(t: Long) {
             if (lastFrame != 0L && scrolling && !touching) {
                 val dt = (t - lastFrame) / 1_000_000_000f
-                pos += pxPerSecond() * dt
+                if (voiceOn) {
+                    val talking = SystemClock.elapsedRealtime() - lastVoiceAt < 650
+                    val target = if (talking) 1f else 0f
+                    gate += (target - gate) * 0.18f
+                    guide.alpha = 0.35f + 0.65f * gate
+                } else gate = 1f
+                pos += pxPerSecond() * dt * gate
                 val max = (text.height - scroll.height).coerceAtLeast(0).toFloat()
                 if (pos >= max) { pos = max; setScrolling(false) }
                 scroll.scrollTo(0, pos.toInt())
@@ -116,6 +132,7 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (practice) return@registerForActivityResult
         if (audioMode) { if (r[Manifest.permission.RECORD_AUDIO] == false) toast(getString(R.string.no_mic_audio)); return@registerForActivityResult }
         if (r[Manifest.permission.CAMERA] == true || has(Manifest.permission.CAMERA)) startCamera()
         else toast(getString(R.string.no_cam))
@@ -134,6 +151,7 @@ class PrompterActivity : AppCompatActivity() {
         settings = Settings(this)
         practice = intent.getBooleanExtra("practice", false)
         audioMode = intent.getBooleanExtra("audio", false)
+        voiceOn = settings.voice
         useFront = settings.front
 
         root = findViewById(R.id.root)
@@ -196,6 +214,7 @@ class PrompterActivity : AppCompatActivity() {
             root.setBackgroundColor(0xFF0E0F13.toInt())
             if (!has(Manifest.permission.RECORD_AUDIO)) askPerms.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
         } else if (practice) {
+            if (voiceOn && !has(Manifest.permission.RECORD_AUDIO)) askPerms.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             flip.visibility = View.GONE
             preview.visibility = View.GONE
             root.setBackgroundColor(0xFF0E0F13.toInt())
@@ -361,7 +380,7 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private fun begin() {
-        if (practice) { setScrolling(true); return }
+        if (practice) { startLevelMeter(); setScrolling(true); return }
         if (audioMode) startAudio() else startRecording()
     }
 
@@ -380,6 +399,9 @@ class PrompterActivity : AppCompatActivity() {
                     main.post(tick)
                     setRecUi(true)
                     setScrolling(true)
+                }
+                is VideoRecordEvent.Status -> {
+                    if (voiceOn) onLevel(ev.recordingStats.audioStats.audioAmplitude)
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
@@ -431,6 +453,53 @@ class PrompterActivity : AppCompatActivity() {
         }.start()
     }
 
+    /** Recibe un nivel de 0 a 1 y decide si estás hablando, adaptándose al ruido del lugar. */
+    private fun onLevel(level: Double) {
+        if (level < noiseFloor * 1.5) noiseFloor = noiseFloor * 0.95 + level * 0.05
+        else noiseFloor = (noiseFloor * 0.999 + level * 0.001)
+        noiseFloor = noiseFloor.coerceIn(0.005, 0.2)
+        val threshold = maxOf(0.035, noiseFloor * 2.8)
+        if (level > threshold) lastVoiceAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Para Ensayar: escucha el micrófono solo para medir el volumen (no graba nada). */
+    @SuppressLint("MissingPermission")
+    private fun startLevelMeter() {
+        if (!voiceOn || levelRunning || !has(Manifest.permission.RECORD_AUDIO)) return
+        val rate = 16000
+        val size = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(2048)
+        val rec = try {
+            AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
+        } catch (e: Exception) { return }
+        if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return }
+        levelRec = rec
+        levelRunning = true
+        rec.startRecording()
+        Thread {
+            val buf = ShortArray(size / 2)
+            while (levelRunning) {
+                val n = rec.read(buf, 0, buf.size)
+                var peak = 0
+                for (i in 0 until n.coerceAtLeast(0)) { val a = kotlin.math.abs(buf[i].toInt()); if (a > peak) peak = a }
+                onLevel(peak / 32768.0)
+            }
+        }.start()
+    }
+
+    private fun stopLevelMeter() {
+        levelRunning = false
+        levelRec?.let { try { it.stop() } catch (e: Exception) { }; it.release() }
+        levelRec = null
+    }
+
+    private val audioPoll = object : Runnable {
+        override fun run() {
+            val r = audioRec ?: return
+            try { onLevel(r.maxAmplitude / 32767.0) } catch (e: Exception) { }
+            main.postDelayed(this, 80)
+        }
+    }
+
     private fun isRecording() = recording != null || audioRec != null
 
     @Suppress("DEPRECATION")
@@ -450,6 +519,7 @@ class PrompterActivity : AppCompatActivity() {
             r.release(); toast(getString(R.string.mic_error)); return
         }
         audioRec = r
+        if (voiceOn) main.post(audioPoll)
         recStart = SystemClock.elapsedRealtime()
         timerTv.visibility = View.VISIBLE
         main.post(tick)
@@ -500,6 +570,7 @@ class PrompterActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        stopLevelMeter()
         stopRecording()
         setScrolling(false)
     }

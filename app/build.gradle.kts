@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "app.telepronto"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "app.telepronto"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.3"
+        versionCode = 9
+        versionName = "2.4"
     }
 
     signingConfigs {
@@ -40,7 +40,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
-    val cx = "1.3.4"
+    val cx = "1.4.2"
     implementation("androidx.camera:camera-core:$cx")
     implementation("androidx.camera:camera-camera2:$cx")
     implementation("androidx.camera:camera-lifecycle:$cx")

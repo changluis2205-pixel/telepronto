@@ -92,4 +92,6 @@
     <string name="delete_msg">Es wird vom Telefon gelöscht. Kann nicht rückgängig gemacht werden.</string>
     <string name="delete_error">Löschen fehlgeschlagen</string>
     <integer name="wpm">120</integer>
+    <string name="voice_follow">Folgt deiner Stimme: Der Text läuft, während du sprichst, und wartet, wenn du pausierst</string>
+    <string name="listening">Hört zu…</string>
 </resources>

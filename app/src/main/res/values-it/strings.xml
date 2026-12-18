@@ -92,4 +92,6 @@
     <string name="delete_msg">Verrà eliminato dal telefono. Non si può annullare.</string>
     <string name="delete_error">Impossibile eliminare</string>
     <integer name="wpm">140</integer>
+    <string name="voice_follow">Segue la tua voce: il testo avanza mentre parli e aspetta quando ti fermi</string>
+    <string name="listening">In ascolto…</string>
 </resources>

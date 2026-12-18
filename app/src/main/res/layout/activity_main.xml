@@ -329,6 +329,13 @@
                         android:fontFamily="sans-serif-medium" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swVoice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/voice_follow" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swLight"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

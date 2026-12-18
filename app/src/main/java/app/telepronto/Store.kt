@@ -54,6 +54,7 @@ class Settings(ctx: Context) {
     var bandColor: Int get() = int("bandColor", 0xB3000000.toInt()); set(v) = setInt("bandColor", v)
     var hlColor: Int get() = int("hlColor", 0xFFFFE066.toInt()); set(v) = setInt("hlColor", v)
     var hlKeep: Boolean get() = bool("hlKeep", false); set(v) = setBool("hlKeep", v)
+    var voice: Boolean get() = bool("voice", true); set(v) = setBool("voice", v)
     var light: Boolean get() = bool("light", false); set(v) = setBool("light", v)
     var mirror: Boolean get() = bool("mirror", false); set(v) = setBool("mirror", v)
     var front: Boolean get() = bool("front", true); set(v) = setBool("front", v)
