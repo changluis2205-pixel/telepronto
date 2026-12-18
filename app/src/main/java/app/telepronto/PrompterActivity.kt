@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +58,7 @@ class PrompterActivity : AppCompatActivity() {
     private lateinit var scroll: ScrollView
     private lateinit var text: TextView
     private lateinit var guide: View
+    private lateinit var dim: View
     private lateinit var timerTv: TextView
     private lateinit var countdownTv: TextView
     private lateinit var speedTv: TextView
@@ -67,9 +70,14 @@ class PrompterActivity : AppCompatActivity() {
     private lateinit var reviewVideo: VideoView
     private lateinit var btnSave: Button
     private lateinit var btnRetake: Button
+    private lateinit var reviewTitle: TextView
     private val take by lazy { File(cacheDir, "toma.mp4") }
 
     private var practice = false
+    private var audioMode = false
+    private var audioRec: MediaRecorder? = null
+    private val takeAudio by lazy { File(cacheDir, "toma.m4a") }
+    private val currentTake get() = if (audioMode) takeAudio else take
     private var useFront = true
     private var cameraProvider: ProcessCameraProvider? = null
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -99,7 +107,7 @@ class PrompterActivity : AppCompatActivity() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (recording == null) return
+            if (!isRecording()) return
             val s = ((SystemClock.elapsedRealtime() - recStart) / 1000).toInt()
             timerTv.text = "● %02d:%02d".format(s / 60, s % 60)
             main.postDelayed(this, 500)
@@ -107,6 +115,7 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (audioMode) { if (r[Manifest.permission.RECORD_AUDIO] == false) toast("Sin micrófono no se puede grabar audio"); return@registerForActivityResult }
         if (r[Manifest.permission.CAMERA] == true || has(Manifest.permission.CAMERA)) startCamera()
         else toast("Sin permiso de cámara: puedes ensayar, pero no grabar")
         if (r[Manifest.permission.RECORD_AUDIO] == false) toast("Sin micrófono: el video se grabará sin sonido")
@@ -123,6 +132,7 @@ class PrompterActivity : AppCompatActivity() {
 
         settings = Settings(this)
         practice = intent.getBooleanExtra("practice", false)
+        audioMode = intent.getBooleanExtra("audio", false)
         useFront = settings.front
 
         root = findViewById(R.id.root)
@@ -131,6 +141,8 @@ class PrompterActivity : AppCompatActivity() {
         scroll = findViewById(R.id.scroll)
         text = findViewById(R.id.text)
         guide = findViewById(R.id.guide)
+        dim = findViewById(R.id.dim)
+        panel.clipToOutline = true
         timerTv = findViewById(R.id.timer)
         countdownTv = findViewById(R.id.countdown)
         speedTv = findViewById(R.id.speedTv)
@@ -142,6 +154,7 @@ class PrompterActivity : AppCompatActivity() {
         reviewVideo = findViewById(R.id.reviewVideo)
         btnSave = findViewById(R.id.btnSave)
         btnRetake = findViewById(R.id.btnRetake)
+        reviewTitle = findViewById(R.id.reviewTitle)
         btnSave.setOnClickListener { saveTake() }
         btnRetake.setOnClickListener { closeReview() }
 
@@ -168,7 +181,12 @@ class PrompterActivity : AppCompatActivity() {
             }
         }
 
-        if (practice) {
+        if (audioMode) {
+            flip.visibility = View.GONE
+            preview.visibility = View.GONE
+            root.setBackgroundColor(0xFF0E0F13.toInt())
+            if (!has(Manifest.permission.RECORD_AUDIO)) askPerms.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        } else if (practice) {
             flip.visibility = View.GONE
             preview.visibility = View.GONE
             root.setBackgroundColor(0xFF0E0F13.toInt())
@@ -184,11 +202,20 @@ class PrompterActivity : AppCompatActivity() {
 
     /** Ubica el texto arriba, pegado a la cámara, con la línea de lectura a un tercio. */
     private fun layoutPanel() {
-        val h = if (practice) root.height else root.height * settings.area / 100
+        val h = if (practice || audioMode) root.height - dp(220) else root.height * settings.area / 100
         panel.layoutParams = panel.layoutParams.apply { height = h }
-        val side = root.width * settings.margin / 100 + dp(20)
+        val side = root.width * settings.margin / 100 + dp(18)
         val readLine = h / 3
         text.setPadding(side, readLine, side, h)
+        // Atenúa las líneas ya leídas y las que vienen; la línea actual queda brillante
+        val focusEnd = ((readLine + text.lineHeight * 2.2f) / h).coerceAtMost(0.95f)
+        dim.background = android.graphics.drawable.GradientDrawable().apply {
+            orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+            setColors(
+                intArrayOf(0xCC000000.toInt(), 0x00000000, 0x00000000, 0xB3000000.toInt()),
+                floatArrayOf(0f, (readLine - dp(6)).toFloat() / h, focusEnd, 1f)
+            )
+        }
         (guide.layoutParams as FrameLayout.LayoutParams).topMargin = readLine + dp(2)
         guide.requestLayout()
         panel.requestLayout()
@@ -237,6 +264,7 @@ class PrompterActivity : AppCompatActivity() {
         settings.fontSize = (settings.fontSize + d).coerceIn(18, 72)
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
         updateLabels()
+        text.post { layoutPanel() }
     }
 
     private fun updateLabels() {
@@ -260,7 +288,7 @@ class PrompterActivity : AppCompatActivity() {
         val provider = cameraProvider ?: return
         val pv = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
         val quality = QualitySelector.fromOrderedList(
-            listOf(Quality.FHD, Quality.HD, Quality.SD),
+            if (settings.light) listOf(Quality.HD, Quality.SD) else listOf(Quality.FHD, Quality.HD, Quality.SD),
             FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
         )
         val vc = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(quality).build())
@@ -278,8 +306,9 @@ class PrompterActivity : AppCompatActivity() {
 
     private fun onRecPressed() {
         if (counting || reviewLayer.visibility == View.VISIBLE) return
-        if (recording != null) { stopRecording(); return }
-        if (!practice && videoCapture == null) { toast("La cámara aún no está lista"); return }
+        if (isRecording()) { stopRecording(); return }
+        if (audioMode && !has(Manifest.permission.RECORD_AUDIO)) { toast("Falta el permiso de micrófono"); return }
+        if (!practice && !audioMode && videoCapture == null) { toast("La cámara aún no está lista"); return }
         setScrolling(false)
         toTop()
         if (settings.countdown) countdown(3) else begin()
@@ -303,7 +332,7 @@ class PrompterActivity : AppCompatActivity() {
 
     private fun begin() {
         if (practice) { setScrolling(true); return }
-        startRecording()
+        if (audioMode) startAudio() else startRecording()
     }
 
     @SuppressLint("MissingPermission")
@@ -341,14 +370,15 @@ class PrompterActivity : AppCompatActivity() {
         reviewLayer.visibility = View.VISIBLE
         btnSave.isEnabled = true
         btnSave.text = "Guardar en galería"
-        reviewVideo.setVideoURI(Uri.fromFile(take))
+        reviewTitle.text = if (audioMode) "Escucha tu audio" else "Revisa tu toma"
+        reviewVideo.setVideoURI(Uri.fromFile(currentTake))
         reviewVideo.setOnPreparedListener { it.isLooping = true; reviewVideo.start() }
     }
 
     private fun closeReview() {
         reviewVideo.stopPlayback()
         reviewLayer.visibility = View.GONE
-        take.delete()
+        currentTake.delete()
         toTop()
     }
 
@@ -357,24 +387,10 @@ class PrompterActivity : AppCompatActivity() {
         btnSave.text = "Guardando…"
         reviewVideo.pause()
         Thread {
-            val ok = try {
-                val name = "Telepronto_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Telepronto")
-                    put(MediaStore.Video.Media.IS_PENDING, 1)
-                }
-                val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)!!
-                contentResolver.openOutputStream(uri)!!.use { o -> take.inputStream().use { it.copyTo(o) } }
-                values.clear()
-                values.put(MediaStore.Video.Media.IS_PENDING, 0)
-                contentResolver.update(uri, values, null, null)
-                true
-            } catch (e: Exception) { false }
+            val ok = Gallery.save(this, currentTake, audio = audioMode) != null
             runOnUiThread {
                 if (ok) {
-                    toast("Video guardado en tu galería (Movies/Telepronto)")
+                    toast(if (audioMode) "Audio guardado en Mis grabaciones" else "Video guardado en Mis grabaciones")
                     closeReview()
                 } else {
                     toast("No se pudo guardar. Intenta de nuevo.")
@@ -385,7 +401,45 @@ class PrompterActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun isRecording() = recording != null || audioRec != null
+
+    @Suppress("DEPRECATION")
+    private fun startAudio() {
+        if (takeAudio.exists()) takeAudio.delete()
+        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+        try {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioEncodingBitRate(128_000)
+            r.setAudioSamplingRate(44_100)
+            r.setOutputFile(takeAudio.absolutePath)
+            r.prepare()
+            r.start()
+        } catch (e: Exception) {
+            r.release(); toast("No se pudo iniciar el micrófono"); return
+        }
+        audioRec = r
+        recStart = SystemClock.elapsedRealtime()
+        timerTv.visibility = View.VISIBLE
+        main.post(tick)
+        setRecUi(true)
+        setScrolling(true)
+    }
+
+    private fun stopAudio() {
+        val r = audioRec ?: return
+        audioRec = null
+        val ok = try { r.stop(); true } catch (e: Exception) { false }
+        r.release()
+        timerTv.visibility = View.GONE
+        setRecUi(false)
+        setScrolling(false)
+        if (ok && takeAudio.length() > 0) showReview() else toast("La grabación fue muy corta")
+    }
+
     private fun stopRecording() {
+        if (audioRec != null) { stopAudio(); return }
         recording?.stop()
     }
 

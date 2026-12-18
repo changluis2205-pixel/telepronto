@@ -59,16 +59,28 @@ class MainActivity : AppCompatActivity() {
             updateStats()
         }
 
+        findViewById<Button>(R.id.btnVideos).setOnClickListener {
+            startActivity(Intent(this, VideosActivity::class.java))
+        }
+        val body = findViewById<android.view.View>(R.id.settingsBody)
+        val chevron = findViewById<android.view.View>(R.id.settingsChevron)
+        findViewById<android.view.View>(R.id.settingsHeader).setOnClickListener {
+            val open = body.visibility != android.view.View.VISIBLE
+            body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+            chevron.animate().rotation(if (open) 180f else 0f).setDuration(180).start()
+        }
         findViewById<Button>(R.id.btnNew).setOnClickListener { newScript("Nuevo guion", "") }
         findViewById<Button>(R.id.btnImport).setOnClickListener { openDoc.launch(arrayOf("text/*")) }
         findViewById<Button>(R.id.btnDelete).setOnClickListener { confirmDelete() }
         findViewById<Button>(R.id.btnPractice).setOnClickListener { launch(true) }
         findViewById<Button>(R.id.btnRecord).setOnClickListener { launch(false) }
+        findViewById<Button>(R.id.btnAudio).setOnClickListener { launch(false, audio = true) }
 
         slider(R.id.sFont, settings.fontSize) { settings.fontSize = it }
         slider(R.id.sSpeed, settings.speed) { settings.speed = it }
         slider(R.id.sMargin, settings.margin) { settings.margin = it }
         slider(R.id.sArea, settings.area) { settings.area = it }
+        switch(R.id.swLight, settings.light) { settings.light = it }
         switch(R.id.swFront, settings.front) { settings.front = it }
         switch(R.id.swCountdown, settings.countdown) { settings.countdown = it }
         switch(R.id.swMirror, settings.mirror) { settings.mirror = it }
@@ -147,7 +159,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateStats() {
         val words = bodyEt.text.split(Regex("\\s+")).count { it.isNotBlank() }
         val secs = (words / 140f * 60f).roundToInt()
-        statsTv.text = "$words palabras  ·  ≈ ${secs / 60}:${"%02d".format(secs % 60)} min hablando a ritmo natural"
+        statsTv.text = "$words palabras  ·  ≈ ${secs / 60}:${"%02d".format(secs % 60)} min a ritmo natural"
     }
 
     private fun confirmDelete() {
@@ -164,7 +176,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun launch(practice: Boolean) {
+    private fun launch(practice: Boolean, audio: Boolean = false) {
         persist()
         val s = current ?: return
         if (s.body.isBlank()) { toast("Escribe tu guion primero"); return }
@@ -172,6 +184,7 @@ class MainActivity : AppCompatActivity() {
             Intent(this, PrompterActivity::class.java)
                 .putExtra("id", s.id)
                 .putExtra("practice", practice)
+                .putExtra("audio", audio)
         )
     }
 
@@ -181,7 +194,7 @@ class MainActivity : AppCompatActivity() {
         const val WELCOME = "Hola. Este es tu teleprompter.\n\n" +
             "Escribe o pega tu guion, elige el tamaño de letra y la velocidad, y toca Grabar.\n\n" +
             "Mientras grabas, toca el texto para pausarlo o seguir. Arrástralo con el dedo para retroceder o adelantar.\n\n" +
-            "El video se guarda en tu galería, en la carpeta Movies/Telepronto, sin marca de agua.\n\n" +
+            "Al terminar puedes revisar la toma y elegir Guardar o Repetir. Tus videos quedan en Mis videos, sin marca de agua.\n\n" +
             "Mira la franja verde a la izquierda: esa es tu línea de lectura. Lee siempre a esa altura, cerca de la cámara, y tus ojos parecerán mirar al público."
     }
 }

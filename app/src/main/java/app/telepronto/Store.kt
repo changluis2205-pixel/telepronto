@@ -50,6 +50,7 @@ class Settings(ctx: Context) {
     var speed: Int get() = int("speed", 6); set(v) = setInt("speed", v)
     var margin: Int get() = int("margin", 6); set(v) = setInt("margin", v)
     var area: Int get() = int("area", 42); set(v) = setInt("area", v)
+    var light: Boolean get() = bool("light", false); set(v) = setBool("light", v)
     var mirror: Boolean get() = bool("mirror", false); set(v) = setBool("mirror", v)
     var front: Boolean get() = bool("front", true); set(v) = setBool("front", v)
     var countdown: Boolean get() = bool("countdown", true); set(v) = setBool("countdown", v)

@@ -1,0 +1,175 @@
+package app.telepronto
+
+import android.Manifest
+import android.app.RecoverableSecurityException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Size
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/** Lista de videos y audios grabados con Telepronto: ver, recortar, compartir y eliminar. */
+class VideosActivity : AppCompatActivity() {
+
+    private lateinit var list: LinearLayout
+    private lateinit var count: TextView
+    private val pool = Executors.newFixedThreadPool(2)
+    private var pendingDelete: Uri? = null
+
+    private val readPerm =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val askRead = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { load() }
+
+    private val deleteReq = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == RESULT_OK) {
+            // En Android 10 hay que volver a borrar tras recibir el permiso
+            if (Build.VERSION.SDK_INT == 29) pendingDelete?.let { try { contentResolver.delete(it, null, null) } catch (e: Exception) { } }
+            toast("Eliminado")
+        }
+        pendingDelete = null
+        load()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_videos)
+        list = findViewById(R.id.list)
+        count = findViewById(R.id.count)
+        findViewById<View>(R.id.back).setOnClickListener { finish() }
+
+        val perms = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, readPerm) != PackageManager.PERMISSION_GRANTED) perms += readPerm
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) perms += Manifest.permission.READ_MEDIA_AUDIO
+        if (perms.isNotEmpty()) askRead.launch(perms.toTypedArray())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        load()
+    }
+
+    override fun onDestroy() {
+        pool.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun load() {
+        pool.execute {
+            val items = Gallery.list(this)
+            runOnUiThread { render(items) }
+        }
+    }
+
+    private fun render(items: List<VideoItem>) {
+        list.removeAllViews()
+        count.text = if (items.isEmpty()) "" else items.size.toString()
+        if (items.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "Todavía no tienes grabaciones.\nGraba un video o un audio y aparecerá aquí."
+                setTextColor(0xFF9A9DAB.toInt())
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setPadding(24, 160, 24, 0)
+            })
+            return
+        }
+        val fmt = SimpleDateFormat("d MMM yyyy · HH:mm", Locale("es"))
+        val inf = LayoutInflater.from(this)
+        for (v in items) {
+            val row = inf.inflate(R.layout.item_video, list, false)
+            row.findViewById<TextView>(R.id.name).text = fmt.format(Date(v.added * 1000))
+            row.findViewById<TextView>(R.id.meta).text =
+                (if (v.audio) "Audio" else "Video") + " · " + Gallery.size(v.size)
+            row.findViewById<TextView>(R.id.duration).text = Gallery.time(v.durationMs)
+            val thumb = row.findViewById<ImageView>(R.id.thumb)
+            if (v.audio) {
+                row.findViewById<View>(R.id.kind).visibility = View.VISIBLE
+            } else {
+                pool.execute {
+                    val bmp = try { contentResolver.loadThumbnail(v.uri, Size(300, 400), null) } catch (e: Exception) { null }
+                    if (bmp != null) runOnUiThread { thumb.setImageBitmap(bmp) }
+                }
+            }
+            row.setOnClickListener { open(v) }
+            row.findViewById<View>(R.id.thumbBox).setOnClickListener { open(v) }
+            row.findViewById<View>(R.id.aCut).setOnClickListener { open(v) }
+            row.findViewById<View>(R.id.aShare).setOnClickListener { share(this, v) }
+            row.findViewById<View>(R.id.aDelete).setOnClickListener { confirmDelete(v) }
+            list.addView(row)
+        }
+    }
+
+    private fun open(v: VideoItem) {
+        startActivity(
+            Intent(this, VideoActivity::class.java)
+                .putExtra("uri", v.uri.toString())
+                .putExtra("audio", v.audio)
+                .putExtra("name", v.name)
+        )
+    }
+
+    private fun confirmDelete(v: VideoItem) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (v.audio) "¿Eliminar este audio?" else "¿Eliminar este video?")
+            .setMessage("Se borrará del teléfono. No se puede deshacer.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Eliminar") { _, _ -> delete(v.uri) }
+            .show()
+    }
+
+    private fun delete(uri: Uri) {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                // Si el archivo es nuestro se borra directo; si no, Android pide confirmar
+                val n = try { contentResolver.delete(uri, null, null) } catch (e: SecurityException) { 0 }
+                if (n > 0) { toast("Eliminado"); load(); return }
+                val pi = MediaStore.createDeleteRequest(contentResolver, listOf(uri))
+                deleteReq.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+            } else {
+                contentResolver.delete(uri, null, null)
+                toast("Eliminado")
+                load()
+            }
+        } catch (e: RecoverableSecurityException) {
+            pendingDelete = uri
+            deleteReq.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+        } catch (e: Exception) {
+            toast("No se pudo eliminar")
+        }
+    }
+
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        fun share(a: AppCompatActivity, v: VideoItem) = share(a, v.uri, v.audio)
+
+        fun share(a: AppCompatActivity, uri: Uri, audio: Boolean) {
+            val i = Intent(Intent.ACTION_SEND)
+                .setType(if (audio) "audio/mp4" else "video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            a.startActivity(Intent.createChooser(i, "Compartir"))
+        }
+    }
+}

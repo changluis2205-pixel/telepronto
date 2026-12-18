@@ -16,13 +16,16 @@
         android:id="@+id/panel"
         android:layout_width="match_parent"
         android:layout_height="320dp"
-        android:background="@drawable/panel_bg">
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/band_bg">
 
         <ScrollView
             android:id="@+id/scroll"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fadingEdgeLength="56dp"
+            android:fadingEdgeLength="40dp"
             android:overScrollMode="never"
             android:requiresFadingEdge="vertical"
             android:scrollbars="none">
@@ -37,6 +40,11 @@
                 android:shadowColor="#CC000000"
                 android:shadowRadius="6" />
         </ScrollView>
+
+        <View
+            android:id="@+id/dim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <View
             android:id="@+id/guide"
@@ -168,6 +176,7 @@
             android:layout_marginBottom="130dp" />
 
         <TextView
+            android:id="@+id/reviewTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|center_horizontal"
