@@ -45,7 +45,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1.3">
 
         <VideoView
             android:id="@+id/video"
@@ -65,10 +65,16 @@
             android:visibility="gone" />
     </FrameLayout>
 
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1.1"
+        android:background="@color/surface">
+
     <LinearLayout
+        xmlns:app="http://schemas.android.com/apk/res-auto"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface"
         android:orientation="vertical"
         android:padding="18dp">
 
@@ -109,11 +115,82 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swSilence"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/remove_silence" />
+
+        <LinearLayout
+            android:id="@+id/videoOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/filter" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/filters"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip android:id="@+id/f0" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:text="@string/f_normal" />
+                    <com.google.android.material.chip.Chip android:id="@+id/f1" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/f_bright" />
+                    <com.google.android.material.chip.Chip android:id="@+id/f2" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/f_contrast" />
+                    <com.google.android.material.chip.Chip android:id="@+id/f3" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/f_bw" />
+                    <com.google.android.material.chip.Chip android:id="@+id/f4" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/f_warm" />
+                </com.google.android.material.chip.ChipGroup>
+            </HorizontalScrollView>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swVertical"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/vertical" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/end_card" />
+
+            <EditText
+                android:id="@+id/cardText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/card_hint"
+                android:inputType="textCapSentences"
+                android:maxLines="1"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/muted"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/edit_note"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveCut"
             android:layout_width="match_parent"
             android:layout_height="58dp"
-            android:text="@string/save_cut"
+            android:layout_marginTop="8dp"
+            android:maxLines="1"
+            android:text="@string/save_new"
             android:textSize="16sp" />
     </LinearLayout>
+    </ScrollView>
 </LinearLayout>

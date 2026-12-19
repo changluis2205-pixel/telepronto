@@ -17,6 +17,8 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.RangeSlider
 import java.io.File
 
@@ -61,6 +63,11 @@ class VideoActivity : AppCompatActivity() {
         saveCut.setOnClickListener { exportCut() }
         range.isEnabled = false
         saveCut.isEnabled = false
+        val cardText = findViewById<android.widget.EditText>(R.id.cardText)
+        if (audio) findViewById<View>(R.id.videoOnly).visibility = View.GONE
+        findViewById<MaterialSwitch>(R.id.swCard).setOnCheckedChangeListener { _, on ->
+            cardText.visibility = if (on) View.VISIBLE else View.GONE
+        }
 
         video.setVideoURI(uri)
         video.setOnPreparedListener { mp ->
@@ -71,6 +78,7 @@ class VideoActivity : AppCompatActivity() {
             range.valueTo = duration / 1000f
             range.values = listOf(0f, duration / 1000f)
             range.isEnabled = true
+            saveCut.isEnabled = true
             updateTimes()
             resume()
         }
@@ -83,7 +91,6 @@ class VideoActivity : AppCompatActivity() {
             start = a; end = b
             pause()
             video.seekTo(if (movedStart) start else (end - 300).coerceAtLeast(start))
-            saveCut.isEnabled = start > 300 || end < duration - 300
             updateTimes()
         }
         main.post(loop)
@@ -108,42 +115,37 @@ class VideoActivity : AppCompatActivity() {
         pause()
         saveCut.isEnabled = false
         range.isEnabled = false
-        saveCut.setText(R.string.trimming)
-        val out = File(cacheDir, if (audio) "recorte.m4a" else "recorte.mp4")
-        if (out.exists()) out.delete()
-        val item = MediaItem.Builder()
-            .setUri(uri)
-            .setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(start.toLong())
-                    .setEndPositionMs(end.toLong())
-                    .build()
-            )
-            .build()
-        val transformer = Transformer.Builder(this)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    Thread {
-                        val saved = Gallery.save(this@VideoActivity, out, "_recorte", audio) != null
-                        out.delete()
-                        runOnUiThread {
-                            toast(getString(if (saved) R.string.trim_saved else R.string.trim_save_error))
-                            if (saved) finish() else resetButton()
-                        }
-                    }.start()
+        saveCut.setText(R.string.processing)
+        val filter = when (findViewById<ChipGroup>(R.id.filters).checkedChipId) {
+            R.id.f1 -> 1; R.id.f2 -> 2; R.id.f3 -> 3; R.id.f4 -> 4; else -> 0
+        }
+        val opts = EditOptions(
+            startMs = start.toLong(),
+            endMs = end.toLong(),
+            removeSilence = findViewById<MaterialSwitch>(R.id.swSilence).isChecked,
+            filter = filter,
+            vertical = findViewById<MaterialSwitch>(R.id.swVertical).isChecked,
+            endCard = findViewById<MaterialSwitch>(R.id.swCard).isChecked,
+            cardText = findViewById<android.widget.EditText>(R.id.cardText).text.toString()
+        )
+        Thread {
+            val comp = try { Editor.buildEdit(this, uri, audio, opts) } catch (e: Exception) { null }
+            runOnUiThread {
+                if (comp == null) { toast(getString(R.string.edit_error)); resetButton(); return@runOnUiThread }
+                try {
+                    Editor.export(this, comp, audio, "_editado") { ok ->
+                        toast(getString(if (ok) R.string.edited_saved else R.string.edit_error))
+                        if (ok) finish() else resetButton()
+                    }
+                } catch (e: Exception) {
+                    toast(getString(R.string.edit_error)); resetButton()
                 }
-
-                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    toast(getString(R.string.trim_error))
-                    resetButton()
-                }
-            })
-            .build()
-        transformer.start(EditedMediaItem.Builder(item).build(), out.absolutePath)
+            }
+        }.start()
     }
 
     private fun resetButton() {
-        saveCut.setText(R.string.save_cut)
+        saveCut.setText(R.string.save_new)
         saveCut.isEnabled = true
         range.isEnabled = true
     }

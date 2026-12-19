@@ -33,6 +33,8 @@ class VideosActivity : AppCompatActivity() {
     private lateinit var count: TextView
     private val pool = Executors.newFixedThreadPool(2)
     private var pendingDelete: Uri? = null
+    private val selected = ArrayList<VideoItem>()
+    private var busy = false
 
     private val readPerm =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -55,6 +57,8 @@ class VideosActivity : AppCompatActivity() {
         list = findViewById(R.id.list)
         count = findViewById(R.id.count)
         findViewById<View>(R.id.back).setOnClickListener { finish() }
+        findViewById<View>(R.id.joinCancel).setOnClickListener { selected.clear(); load() }
+        findViewById<View>(R.id.joinBtn).setOnClickListener { join() }
 
         val perms = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, readPerm) != PackageManager.PERMISSION_GRANTED) perms += readPerm
@@ -83,6 +87,9 @@ class VideosActivity : AppCompatActivity() {
 
     private fun render(items: List<VideoItem>) {
         list.removeAllViews()
+        selected.retainAll { s -> items.any { it.uri == s.uri } }
+        findViewById<View>(R.id.joinHint).visibility = if (items.size >= 2 && selected.isEmpty()) View.VISIBLE else View.GONE
+        updateJoinBar()
         count.text = if (items.isEmpty()) "" else items.size.toString()
         if (items.isEmpty()) {
             list.addView(TextView(this).apply {
@@ -111,12 +118,62 @@ class VideosActivity : AppCompatActivity() {
                     if (bmp != null) runOnUiThread { thumb.setImageBitmap(bmp) }
                 }
             }
-            row.setOnClickListener { open(v) }
-            row.findViewById<View>(R.id.thumbBox).setOnClickListener { open(v) }
+            val isSel = selected.any { it.uri == v.uri }
+            if (isSel) row.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 22 * resources.displayMetrics.density
+                setColor(0xFF1C2A26.toInt())
+                setStroke((2 * resources.displayMetrics.density).toInt(), 0xFF5EE6B8.toInt())
+            }
+            val tap = View.OnClickListener { if (selected.isNotEmpty()) toggle(v) else open(v) }
+            val hold = View.OnLongClickListener { toggle(v); true }
+            row.setOnClickListener(tap)
+            row.setOnLongClickListener(hold)
+            row.findViewById<View>(R.id.thumbBox).setOnClickListener(tap)
+            row.findViewById<View>(R.id.thumbBox).setOnLongClickListener(hold)
             row.findViewById<View>(R.id.aCut).setOnClickListener { open(v) }
             row.findViewById<View>(R.id.aShare).setOnClickListener { share(this, v) }
             row.findViewById<View>(R.id.aDelete).setOnClickListener { confirmDelete(v) }
             list.addView(row)
+        }
+    }
+
+    private fun toggle(v: VideoItem) {
+        if (busy) return
+        val i = selected.indexOfFirst { it.uri == v.uri }
+        if (i >= 0) selected.removeAt(i)
+        else {
+            if (selected.isNotEmpty() && selected.first().audio != v.audio) { toast(getString(R.string.join_mix)); return }
+            selected += v
+        }
+        load()
+    }
+
+    private fun updateJoinBar() {
+        val bar = findViewById<View>(R.id.joinBar)
+        bar.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
+        val btn = findViewById<com.google.android.material.button.MaterialButton>(R.id.joinBtn)
+        btn.text = getString(R.string.join_n, selected.size)
+        btn.isEnabled = selected.size >= 2 && !busy
+    }
+
+    private fun join() {
+        if (selected.size < 2 || busy) return
+        busy = true
+        val btn = findViewById<com.google.android.material.button.MaterialButton>(R.id.joinBtn)
+        btn.isEnabled = false
+        btn.setText(R.string.joining)
+        val audio = selected.first().audio
+        try {
+            Editor.export(this, Editor.buildJoin(selected.map { it.uri }), audio, "_unido") { ok ->
+                busy = false
+                toast(getString(if (ok) R.string.joined else R.string.join_error))
+                if (ok) selected.clear()
+                load()
+            }
+        } catch (e: Exception) {
+            busy = false
+            toast(getString(R.string.join_error))
+            load()
         }
     }
 
