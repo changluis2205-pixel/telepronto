@@ -168,12 +168,19 @@ object Editor {
         } catch (e: Exception) { 1080 to 1920 } finally { r.release() }
     }
 
-    private fun filterEffects(filter: Int): List<Effect> = when (filter) {
+    fun filterEffects(filter: Int): List<Effect> = when (filter) {
         1 -> listOf(Brightness(0.12f))
         2 -> listOf(Contrast(0.25f))
         3 -> listOf(RgbFilter.createGrayscaleFilter())
         4 -> listOf(RgbAdjustment.Builder().setRedScale(1.08f).setGreenScale(1.0f).setBlueScale(0.88f).build())
         else -> emptyList()
+    }
+
+    /** Efectos para la vista previa en vivo (filtro + formato vertical). */
+    fun previewEffects(filter: Int, vertical: Boolean): List<Effect> {
+        val l = ArrayList<Effect>(filterEffects(filter))
+        if (vertical) l += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        return l
     }
 
     /** Dibuja la placa final como imagen PNG. */

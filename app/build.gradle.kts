@@ -11,8 +11,8 @@ android {
         applicationId = "app.telepronto"
         minSdk = 29
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.5"
+        versionCode = 11
+        versionName = "2.6"
     }
 
     signingConfigs {
@@ -41,6 +41,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
     implementation("androidx.media3:media3-effect:1.4.1")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
     val cx = "1.4.2"
     implementation("androidx.camera:camera-core:$cx")
     implementation("androidx.camera:camera-camera2:$cx")

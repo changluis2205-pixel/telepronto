@@ -9,23 +9,20 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.Transformer
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.RangeSlider
-import java.io.File
 
 /** Reproduce una grabación y permite recortarla (se guarda como archivo nuevo). */
 class VideoActivity : AppCompatActivity() {
 
-    private lateinit var video: VideoView
+    private lateinit var video: PlayerView
+    private lateinit var player: ExoPlayer
     private lateinit var range: RangeSlider
     private lateinit var times: TextView
     private lateinit var play: ImageButton
@@ -39,7 +36,7 @@ class VideoActivity : AppCompatActivity() {
 
     private val loop = object : Runnable {
         override fun run() {
-            if (video.isPlaying && end > 0 && video.currentPosition >= end) video.seekTo(start)
+            if (player.isPlaying && end > 0 && player.currentPosition >= end) player.seekTo(start.toLong())
             main.postDelayed(this, 100)
         }
     }
@@ -59,7 +56,7 @@ class VideoActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.back).setOnClickListener { finish() }
         findViewById<View>(R.id.share).setOnClickListener { VideosActivity.share(this, uri, audio) }
-        play.setOnClickListener { if (video.isPlaying) pause() else resume() }
+        play.setOnClickListener { if (player.isPlaying) pause() else resume() }
         saveCut.setOnClickListener { exportCut() }
         range.isEnabled = false
         saveCut.isEnabled = false
@@ -69,20 +66,36 @@ class VideoActivity : AppCompatActivity() {
             cardText.visibility = if (on) View.VISIBLE else View.GONE
         }
 
-        video.setVideoURI(uri)
-        video.setOnPreparedListener { mp ->
-            duration = mp.duration.coerceAtLeast(1)
-            start = 0
-            end = duration
-            range.valueFrom = 0f
-            range.valueTo = duration / 1000f
-            range.values = listOf(0f, duration / 1000f)
-            range.isEnabled = true
-            saveCut.isEnabled = true
-            updateTimes()
-            resume()
+        player = ExoPlayer.Builder(this).build()
+        video.player = player
+        player.setMediaItem(MediaItem.fromUri(uri))
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && duration == 0) {
+                    duration = player.duration.toInt().coerceAtLeast(1)
+                    start = 0
+                    end = duration
+                    range.valueFrom = 0f
+                    range.valueTo = duration / 1000f
+                    range.values = listOf(0f, duration / 1000f)
+                    range.isEnabled = true
+                    saveCut.isEnabled = true
+                    updateTimes()
+                    resume()
+                }
+                if (state == Player.STATE_ENDED) { player.seekTo(start.toLong()); player.play() }
+            }
+        })
+        player.prepare()
+
+        // Vista previa en vivo de filtros y formato vertical
+        if (!audio) {
+            val filters = findViewById<ChipGroup>(R.id.filters)
+            val vertical = findViewById<MaterialSwitch>(R.id.swVertical)
+            val apply = { applyPreview() }
+            filters.setOnCheckedStateChangeListener { _, _ -> apply() }
+            vertical.setOnCheckedChangeListener { _, _ -> apply() }
         }
-        video.setOnCompletionListener { video.seekTo(start); resume() }
         range.addOnChangeListener { s, _, fromUser ->
             if (!fromUser) return@addOnChangeListener
             val a = (s.values[0] * 1000).toInt()
@@ -90,20 +103,30 @@ class VideoActivity : AppCompatActivity() {
             val movedStart = a != start
             start = a; end = b
             pause()
-            video.seekTo(if (movedStart) start else (end - 300).coerceAtLeast(start))
+            player.seekTo((if (movedStart) start else (end - 300).coerceAtLeast(start)).toLong())
             updateTimes()
         }
         main.post(loop)
     }
 
+    private fun currentFilter() = when (findViewById<ChipGroup>(R.id.filters).checkedChipId) {
+        R.id.f1 -> 1; R.id.f2 -> 2; R.id.f3 -> 3; R.id.f4 -> 4; else -> 0
+    }
+
+    private fun applyPreview() {
+        try {
+            player.setVideoEffects(Editor.previewEffects(currentFilter(), findViewById<MaterialSwitch>(R.id.swVertical).isChecked))
+        } catch (e: Exception) { }
+    }
+
     private fun resume() {
-        if (video.currentPosition < start || video.currentPosition >= end) video.seekTo(start)
-        video.start()
+        if (player.currentPosition < start || player.currentPosition >= end) player.seekTo(start.toLong())
+        player.play()
         play.setImageResource(R.drawable.ic_pause)
     }
 
     private fun pause() {
-        video.pause()
+        player.pause()
         play.setImageResource(R.drawable.ic_play)
     }
 
@@ -116,9 +139,7 @@ class VideoActivity : AppCompatActivity() {
         saveCut.isEnabled = false
         range.isEnabled = false
         saveCut.setText(R.string.processing)
-        val filter = when (findViewById<ChipGroup>(R.id.filters).checkedChipId) {
-            R.id.f1 -> 1; R.id.f2 -> 2; R.id.f3 -> 3; R.id.f4 -> 4; else -> 0
-        }
+        val filter = currentFilter()
         val opts = EditOptions(
             startMs = start.toLong(),
             endMs = end.toLong(),
@@ -157,6 +178,7 @@ class VideoActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        player.release()
         super.onDestroy()
     }
 
