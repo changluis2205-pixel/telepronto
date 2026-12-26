@@ -54,6 +54,7 @@
             android:layout_height="match_parent"
             android:layout_gravity="center"
             app:resize_mode="fit"
+            app:surface_type="texture_view"
             app:shutter_background_color="#000000"
             app:use_controller="false" />
 
@@ -153,6 +154,26 @@
                     <com.google.android.material.chip.Chip android:id="@+id/f4" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/f_warm" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="88dp" android:layout_height="wrap_content" android:text="@string/look_light" android:textColor="@color/ink" android:textSize="15sp" />
+                <com.google.android.material.slider.Slider android:id="@+id/lookLight" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@string/look_light" android:stepSize="1" android:value="0" android:valueFrom="-100" android:valueTo="100" app:tickVisible="false" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="88dp" android:layout_height="wrap_content" android:text="@string/look_contrast" android:textColor="@color/ink" android:textSize="15sp" />
+                <com.google.android.material.slider.Slider android:id="@+id/lookContrast" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@string/look_contrast" android:stepSize="1" android:value="0" android:valueFrom="-100" android:valueTo="100" app:tickVisible="false" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="88dp" android:layout_height="wrap_content" android:text="@string/look_color" android:textColor="@color/ink" android:textSize="15sp" />
+                <com.google.android.material.slider.Slider android:id="@+id/lookColor" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@string/look_color" android:stepSize="1" android:value="0" android:valueFrom="-100" android:valueTo="100" app:tickVisible="false" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="88dp" android:layout_height="wrap_content" android:text="@string/look_warm" android:textColor="@color/ink" android:textSize="15sp" />
+                <com.google.android.material.slider.Slider android:id="@+id/lookWarm" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@string/look_warm" android:stepSize="1" android:value="0" android:valueFrom="-100" android:valueTo="100" app:tickVisible="false" />
+            </LinearLayout>
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/swVertical"

@@ -70,6 +70,47 @@ class PruebaTest {
         ins.runOnMainSync { a.finish() }
     }
 
+    /** Filtros: se ven al instante y lo guardado coincide con la vista previa. */
+    @Test
+    fun filtros() {
+        val src = File(ctx.cacheDir, "filtro.mp4")
+        ins.context.assets.open("video.mp4").use { i -> src.outputStream().use { i.copyTo(it) } }
+        val uri = Gallery.save(ctx, src, "_filtro")!!
+        val a = ins.startActivitySync(android.content.Intent(ctx, VideoActivity::class.java)
+            .putExtra("uri", uri.toString()).putExtra("name", "filtro").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as VideoActivity
+        Thread.sleep(4000)
+        val scroll = a.findViewById<android.view.View>(R.id.filters)
+        ins.runOnMainSync { a.findViewById<android.view.View>(R.id.play).performClick(); scroll.requestRectangleOnScreen(android.graphics.Rect(0, 0, 10, 900)) }
+        Thread.sleep(800); foto("filtro0")
+        val shots = listOf(R.id.f1, R.id.f2, R.id.f3, R.id.f4)
+        for ((n, id) in shots.withIndex()) { ins.runOnMainSync { a.findViewById<android.view.View>(id).performClick() }; Thread.sleep(800); foto("filtro${n + 1}") }
+        ins.runOnMainSync { a.findViewById<com.google.android.material.slider.Slider>(R.id.lookWarm).value = -80f }
+        Thread.sleep(800); foto("filtro_ajustado")
+        ins.runOnMainSync { a.finish() }
+
+        fun pixel(u: Uri): Int {
+            val m = MediaMetadataRetriever(); m.setDataSource(ctx, u)
+            val b = m.getFrameAtTime(2_000_000, MediaMetadataRetriever.OPTION_CLOSEST)!!; m.release()
+            return b.getPixel(b.width / 2, b.height / 4)
+        }
+        val p = pixel(uri)
+        for (n in 1..4) {
+            val look = Look.preset(n)
+            val o = EditOptions(0, 4000, false, look, true, n == 4, "Fin")
+            val comp = Editor.buildEdit(ctx, uri, false, o)
+            assertTrue("guardar filtro $n", onMain<Boolean>({ Editor.export(ctx, comp, false, "_look$n", it) }, 240))
+            val q = pixel(Gallery.list(ctx).first { it.name.contains("_look$n") }.uri)
+            val m = look.preview().array
+            val rgb = floatArrayOf(((p shr 16) and 255).toFloat(), ((p shr 8) and 255).toFloat(), (p and 255).toFloat())
+            for (r in 0..2) {
+                val want = (m[r * 5] * rgb[0] + m[r * 5 + 1] * rgb[1] + m[r * 5 + 2] * rgb[2] + m[r * 5 + 4]).coerceIn(0f, 255f)
+                val got = (q shr (16 - 8 * r)) and 255
+                android.util.Log.i("Telepronto", "filtro $n canal $r esperado $want obtenido $got")
+                assertTrue("filtro $n canal $r: esperado $want, salió $got", kotlin.math.abs(want - got) < 14)
+            }
+        }
+    }
+
     @Test
     fun vozYSubtitulos() {
         assertTrue("descarga", onMain({ VoiceModel.download(ctx, {}, it) }, 300))

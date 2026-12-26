@@ -148,4 +148,8 @@
     <string name="voice_failed">No se pudo descargar. Revisa tu internet y el espacio libre, e inténtalo de nuevo. Mientras tanto, el texto avanza con el volumen de tu voz.</string>
     <string name="help_text">1. Escribe o pega tu guion.\n\n2. Toca Ensayar para practicar sin cámara, o Grabar.\n\n3. Lee a tu ritmo: el texto te sigue. Si improvisas, toca el texto para pausarlo y tócalo de nuevo para seguir.\n\n4. Al terminar, revisa tu toma, elige si quieres subtítulos y guarda.\n\nLos subtítulos salen de tu guion. Lo que improvises no aparece.</string>
     <string name="privacy_text">Tus guiones, tu voz y tus videos se quedan en tu teléfono. Telepronto no pide cuenta, no los envía a ningún servidor y no junta datos tuyos.\n\nInternet se usa solo para descargar una vez la voz en español.\n\nLa cámara y el micrófono se usan únicamente para grabar y para seguir tu lectura.</string>
+    <string name="look_light">Brillo</string>
+    <string name="look_contrast">Contraste</string>
+    <string name="look_color">Color</string>
+    <string name="look_warm">Calidez</string>
 </resources>

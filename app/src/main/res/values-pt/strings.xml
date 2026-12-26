@@ -148,4 +148,8 @@
     <string name="voice_failed">Não foi possível baixar. Verifique a internet e o espaço livre e tente de novo. Enquanto isso, o texto avança com o volume da sua voz.</string>
     <string name="help_text">1. Escreva ou cole seu roteiro.\n\n2. Ensaie sem câmera ou grave.\n\n3. Leia no seu ritmo. Se improvisar, toque no texto para pausar e toque de novo para continuar.\n\n4. No fim, revise, escolha se quer legendas e salve.\n\nSeguir palavra por palavra e legendas funcionam com roteiros em espanhol.</string>
     <string name="privacy_text">Seus roteiros, sua voz e seus vídeos ficam no seu telefone. O Telepronto não pede conta, não envia nada a servidores e não coleta dados.\n\nA internet é usada só para baixar a voz em espanhol uma vez.\n\nA câmera e o microfone são usados apenas para gravar e seguir sua leitura.</string>
+    <string name="look_light">Brilho</string>
+    <string name="look_contrast">Contraste</string>
+    <string name="look_color">Cor</string>
+    <string name="look_warm">Calor</string>
 </resources>

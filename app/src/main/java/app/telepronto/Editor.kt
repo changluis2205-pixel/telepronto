@@ -13,12 +13,9 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
-import androidx.media3.effect.Brightness
-import androidx.media3.effect.Contrast
+import androidx.media3.effect.DefaultVideoFrameProcessor
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
-import androidx.media3.effect.RgbAdjustment
-import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -40,7 +37,7 @@ class EditOptions(
     val startMs: Long,
     val endMs: Long,
     val removeSilence: Boolean,
-    val filter: Int,          // 0 normal, 1 brillo, 2 contraste, 3 blanco y negro, 4 cálido
+    val look: Look,
     val vertical: Boolean,
     val endCard: Boolean,
     val cardText: String
@@ -171,21 +168,6 @@ object Editor {
         } catch (e: Exception) { 1080 to 1920 } finally { r.release() }
     }
 
-    fun filterEffects(filter: Int): List<Effect> = when (filter) {
-        1 -> listOf(Brightness(0.12f))
-        2 -> listOf(Contrast(0.25f))
-        3 -> listOf(RgbFilter.createGrayscaleFilter())
-        4 -> listOf(RgbAdjustment.Builder().setRedScale(1.08f).setGreenScale(1.0f).setBlueScale(0.88f).build())
-        else -> emptyList()
-    }
-
-    /** Efectos para la vista previa en vivo (filtro + formato vertical). */
-    fun previewEffects(filter: Int, vertical: Boolean): List<Effect> {
-        val l = ArrayList<Effect>(filterEffects(filter))
-        if (vertical) l += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-        return l
-    }
-
     /** Dibuja la placa final como imagen PNG. */
     private fun cardImage(ctx: Context, w: Int, h: Int, text: String): File {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -229,7 +211,7 @@ object Editor {
         var outW = 0
         var outH = 0
         if (!audio) {
-            video += filterEffects(o.filter)
+            if (!o.look.isPlain) video += o.look.effect()
             if (o.vertical || o.endCard) {
                 val (w, h) = videoSize(ctx, uri)
                 if (o.vertical && w * 16 > h * 9) { outH = h; outW = (h * 9 / 16) / 2 * 2 } else { outW = w; outH = h }
@@ -278,6 +260,11 @@ object Editor {
         val out = File(ctx.cacheDir, if (audio) "edicion.m4a" else "edicion.mp4")
         if (out.exists()) out.delete()
         val t = Transformer.Builder(ctx)
+            // Colores tal como están en el video: así lo guardado coincide con la vista previa
+            .setVideoFrameProcessorFactory(
+                DefaultVideoFrameProcessor.Factory.Builder()
+                    .setSdrWorkingColorSpace(DefaultVideoFrameProcessor.WORKING_COLOR_SPACE_ORIGINAL).build()
+            )
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     Thread {

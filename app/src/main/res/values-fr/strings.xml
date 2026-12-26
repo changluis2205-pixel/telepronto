@@ -148,4 +148,8 @@
     <string name="voice_failed">Échec du téléchargement. Vérifiez la connexion et l’espace libre, puis réessayez. En attendant, le texte avance selon le volume de votre voix.</string>
     <string name="help_text">1. Écrivez ou collez votre texte.\n\n2. Répétez sans caméra ou enregistrez.\n\n3. Lisez à votre rythme. Si vous improvisez, touchez le texte pour le mettre en pause, puis touchez-le pour reprendre.\n\n4. À la fin, vérifiez, choisissez les sous-titres et enregistrez.\n\nLe suivi mot à mot et les sous-titres fonctionnent avec les textes en espagnol.</string>
     <string name="privacy_text">Vos textes, votre voix et vos vidéos restent sur votre téléphone. Telepronto ne demande pas de compte, n’envoie rien à un serveur et ne collecte aucune donnée.\n\nInternet sert uniquement à télécharger une fois la voix espagnole.\n\nLa caméra et le micro servent seulement à enregistrer et à suivre votre lecture.</string>
+    <string name="look_light">Luminosité</string>
+    <string name="look_contrast">Contraste</string>
+    <string name="look_color">Couleur</string>
+    <string name="look_warm">Chaleur</string>
 </resources>

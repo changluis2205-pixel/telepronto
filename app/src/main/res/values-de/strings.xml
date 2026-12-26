@@ -148,4 +148,8 @@
     <string name="voice_failed">Download fehlgeschlagen. Prüfe Internet und freien Speicher und versuche es erneut. Bis dahin läuft der Text nach der Lautstärke deiner Stimme.</string>
     <string name="help_text">1. Text schreiben oder einfügen.\n\n2. Ohne Kamera üben oder aufnehmen.\n\n3. Lies in deinem Tempo. Zum Improvisieren den Text antippen (Pause) und zum Weitermachen erneut antippen.\n\n4. Am Ende ansehen, Untertitel wählen und speichern.\n\nWortgenaues Folgen und Untertitel funktionieren mit spanischen Texten.</string>
     <string name="privacy_text">Deine Texte, deine Stimme und deine Videos bleiben auf dem Handy. Telepronto braucht kein Konto, sendet nichts an Server und sammelt keine Daten.\n\nInternet wird nur gebraucht, um die spanische Stimme einmal zu laden.\n\nKamera und Mikrofon dienen nur der Aufnahme und dem Mitlesen.</string>
+    <string name="look_light">Helligkeit</string>
+    <string name="look_contrast">Kontrast</string>
+    <string name="look_color">Farbe</string>
+    <string name="look_warm">Wärme</string>
 </resources>

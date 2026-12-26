@@ -148,4 +148,8 @@
     <string name="voice_failed">Download non riuscito. Controlla la connessione e lo spazio libero e riprova. Intanto il testo avanza con il volume della tua voce.</string>
     <string name="help_text">1. Scrivi o incolla il testo.\n\n2. Prova senza fotocamera oppure registra.\n\n3. Leggi al tuo ritmo. Se improvvisi, tocca il testo per metterlo in pausa e toccalo di nuovo per continuare.\n\n4. Alla fine controlla, scegli i sottotitoli e salva.\n\nIl seguito parola per parola e i sottotitoli funzionano con testi in spagnolo.</string>
     <string name="privacy_text">I tuoi testi, la tua voce e i tuoi video restano sul telefono. Telepronto non chiede un account, non invia nulla a server e non raccoglie dati.\n\nInternet serve solo per scaricare una volta la voce spagnola.\n\nFotocamera e microfono servono solo per registrare e seguire la lettura.</string>
+    <string name="look_light">Luminosità</string>
+    <string name="look_contrast">Contrasto</string>
+    <string name="look_color">Colore</string>
+    <string name="look_warm">Calore</string>
 </resources>

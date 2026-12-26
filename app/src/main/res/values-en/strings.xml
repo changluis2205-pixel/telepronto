@@ -148,4 +148,8 @@
     <string name="voice_failed">Download failed. Check your connection and free space, then try again. Meanwhile, the text moves with your voice level.</string>
     <string name="help_text">1. Write or paste your script.\n\n2. Tap Rehearse to practice without camera, or Record.\n\n3. Read at your pace. If you improvise, tap the text to pause it and tap again to continue.\n\n4. When done, review your take, choose subtitles if you want, and save.\n\nWord-by-word following and subtitles work with Spanish scripts.</string>
     <string name="privacy_text">Your scripts, voice and videos stay on your phone. Telepronto needs no account, sends nothing to any server and collects no data.\n\nInternet is used only to download the Spanish voice once.\n\nCamera and microphone are used only to record and to follow your reading.</string>
+    <string name="look_light">Brightness</string>
+    <string name="look_contrast">Contrast</string>
+    <string name="look_color">Color</string>
+    <string name="look_warm">Warmth</string>
 </resources>

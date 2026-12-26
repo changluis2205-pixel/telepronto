@@ -1,10 +1,14 @@
 package app.telepronto
 
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.TextureView
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
@@ -13,10 +17,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.RangeSlider
+import com.google.android.material.slider.Slider
 
 /** Reproduce una grabación y permite recortarla (se guarda como archivo nuevo). */
 class VideoActivity : AppCompatActivity() {
@@ -88,14 +93,7 @@ class VideoActivity : AppCompatActivity() {
         })
         player.prepare()
 
-        // Vista previa en vivo de filtros y formato vertical
-        if (!audio) {
-            val filters = findViewById<ChipGroup>(R.id.filters)
-            val vertical = findViewById<MaterialSwitch>(R.id.swVertical)
-            val apply = { applyPreview() }
-            filters.setOnCheckedStateChangeListener { _, _ -> apply() }
-            vertical.setOnCheckedChangeListener { _, _ -> apply() }
-        }
+        if (!audio) setupLook()
         range.addOnChangeListener { s, _, fromUser ->
             if (!fromUser) return@addOnChangeListener
             val a = (s.values[0] * 1000).toInt()
@@ -109,14 +107,52 @@ class VideoActivity : AppCompatActivity() {
         main.post(loop)
     }
 
-    private fun currentFilter() = when (findViewById<ChipGroup>(R.id.filters).checkedChipId) {
-        R.id.f1 -> 1; R.id.f2 -> 2; R.id.f3 -> 3; R.id.f4 -> 4; else -> 0
+    // ---------- Color y formato: se ven al instante ----------
+
+    private var look = Look()
+    private var settingPreset = false
+    private val sliders by lazy {
+        listOf(R.id.lookLight, R.id.lookContrast, R.id.lookColor, R.id.lookWarm).map { findViewById<Slider>(it) }
     }
 
-    private fun applyPreview() {
-        try {
-            player.setVideoEffects(Editor.previewEffects(currentFilter(), findViewById<MaterialSwitch>(R.id.swVertical).isChecked))
-        } catch (e: Exception) { }
+    private fun setupLook() {
+        val chips = listOf(R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4)
+        chips.forEachIndexed { i, id -> findViewById<View>(id).setOnClickListener { usePreset(Look.preset(i)) } }
+        for (s in sliders) s.addOnChangeListener { _, _, _ ->
+            if (!settingPreset) {
+                look = Look(sliders[0].value.toInt(), sliders[1].value.toInt(), sliders[2].value.toInt(), sliders[3].value.toInt())
+                showLook()
+            }
+        }
+        findViewById<MaterialSwitch>(R.id.swVertical).setOnCheckedChangeListener { _, on -> showVertical(on) }
+    }
+
+    private fun usePreset(l: Look) {
+        settingPreset = true
+        sliders[0].value = l.light.toFloat()
+        sliders[1].value = l.contrast.toFloat()
+        sliders[2].value = l.color.toFloat()
+        sliders[3].value = l.warm.toFloat()
+        settingPreset = false
+        look = l
+        showLook()
+    }
+
+    private fun showLook() {
+        val v = video.videoSurfaceView as? TextureView ?: return
+        v.setLayerPaint(Paint().apply { if (!look.isPlain) colorFilter = ColorMatrixColorFilter(look.preview()) })
+        v.invalidate()
+    }
+
+    /** Muestra solo la parte que quedará al recortar a 9:16. */
+    private fun showVertical(on: Boolean) {
+        val box = video.parent as View
+        val size = player.videoSize
+        val crop = on && size.width * 16 > size.height * 9
+        video.layoutParams = video.layoutParams.apply {
+            width = if (crop) minOf(box.width, box.height * 9 / 16) else ViewGroup.LayoutParams.MATCH_PARENT
+        }
+        video.resizeMode = if (crop) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
     }
 
     private fun resume() {
@@ -139,12 +175,11 @@ class VideoActivity : AppCompatActivity() {
         saveCut.isEnabled = false
         range.isEnabled = false
         saveCut.setText(R.string.processing)
-        val filter = currentFilter()
         val opts = EditOptions(
             startMs = start.toLong(),
             endMs = end.toLong(),
             removeSilence = findViewById<MaterialSwitch>(R.id.swSilence).isChecked,
-            filter = filter,
+            look = look,
             vertical = findViewById<MaterialSwitch>(R.id.swVertical).isChecked,
             endCard = findViewById<MaterialSwitch>(R.id.swCard).isChecked,
             cardText = findViewById<android.widget.EditText>(R.id.cardText).text.toString()
