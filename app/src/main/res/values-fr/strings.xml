@@ -119,4 +119,5 @@
     <string name="joined">Assemblage enregistré dans Enregistrements</string>
     <string name="join_error">Assemblage impossible. Essayez des vidéos filmées avec la même caméra.</string>
     <string name="recorded_with">Filmé avec Telepronto</string>
+    <string name="cd_seek">Parcourir la vidéo</string>
 </resources>

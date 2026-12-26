@@ -119,4 +119,5 @@
     <string name="joined">Unione salvata in Registrazioni</string>
     <string name="join_error">Impossibile unirli. Prova con video registrati con la stessa fotocamera.</string>
     <string name="recorded_with">Registrato con Telepronto</string>
+    <string name="cd_seek">Scorri il video</string>
 </resources>

@@ -25,7 +25,7 @@ import android.widget.ImageButton
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
+import android.widget.SeekBar
 import android.widget.Button
 import android.net.Uri
 import java.io.File
@@ -43,6 +43,11 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.ui.PlayerView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -69,7 +74,13 @@ class PrompterActivity : AppCompatActivity() {
     private lateinit var playPause: ImageButton
     private lateinit var flip: ImageButton
     private lateinit var reviewLayer: View
-    private lateinit var reviewVideo: VideoView
+    private lateinit var reviewVideo: PlayerView
+    private lateinit var reviewSeek: SeekBar
+    private lateinit var reviewPlay: ImageButton
+    private lateinit var reviewTime: TextView
+    private var player: ExoPlayer? = null
+    private var seeking = false
+    private var resumeAfterSeek = false
     private lateinit var btnSave: Button
     private lateinit var btnRetake: Button
     private lateinit var reviewTitle: TextView
@@ -190,6 +201,7 @@ class PrompterActivity : AppCompatActivity() {
         flip = findViewById(R.id.flip)
         reviewLayer = findViewById(R.id.reviewLayer)
         reviewVideo = findViewById(R.id.reviewVideo)
+        setupReview()
         btnSave = findViewById(R.id.btnSave)
         btnRetake = findViewById(R.id.btnRetake)
         reviewTitle = findViewById(R.id.reviewTitle)
@@ -522,12 +534,93 @@ class PrompterActivity : AppCompatActivity() {
         btnSave.isEnabled = true
         btnSave.setText(R.string.save_gallery)
         reviewTitle.setText(if (audioMode) R.string.review_audio else R.string.review_take)
-        reviewVideo.setVideoURI(Uri.fromFile(currentTake))
-        reviewVideo.setOnPreparedListener { it.isLooping = true; reviewVideo.start() }
+        releasePlayer()
+        val p = ExoPlayer.Builder(this).build()
+        player = p
+        reviewVideo.player = p
+        p.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                reviewPlay.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+            }
+        })
+        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(currentTake)))
+        p.prepare()
+        p.play()
+        main.removeCallbacks(reviewTick)
+        main.post(reviewTick)
+    }
+
+    private val reviewTick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (!seeking && p.duration > 0) reviewSeek.progress = (p.currentPosition * 1000 / p.duration).toInt()
+            showReviewTime()
+            main.postDelayed(this, 100)
+        }
+    }
+
+    private fun showReviewTime() {
+        val p = player ?: return
+        val total = p.duration.coerceAtLeast(0)
+        reviewTime.text = "${Gallery.time(p.currentPosition.coerceIn(0, maxOf(total, 0)))} / ${Gallery.time(total)}"
+    }
+
+    private fun setupReview() {
+        reviewSeek = findViewById(R.id.reviewSeek)
+        reviewPlay = findViewById(R.id.reviewPlay)
+        reviewTime = findViewById(R.id.reviewTime)
+        val toggle = View.OnClickListener {
+            player?.let { p ->
+                if (p.isPlaying) p.pause() else {
+                    if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+                    p.play()
+                }
+            }
+        }
+        reviewPlay.setOnClickListener(toggle)
+        reviewVideo.setOnClickListener(toggle)
+        findViewById<View>(R.id.reviewBack).setOnClickListener { jump(-5000) }
+        findViewById<View>(R.id.reviewForward).setOnClickListener { jump(5000) }
+        reviewSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onStartTrackingTouch(s: SeekBar) {
+                val p = player ?: return
+                seeking = true
+                resumeAfterSeek = p.isPlaying
+                p.pause()
+                // Mientras arrastras muestra cuadros rápidos; al soltar, el punto exacto
+                p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            }
+
+            override fun onProgressChanged(s: SeekBar, value: Int, fromUser: Boolean) {
+                val p = player ?: return
+                if (fromUser && p.duration > 0) p.seekTo(p.duration * value / 1000)
+            }
+
+            override fun onStopTrackingTouch(s: SeekBar) {
+                seeking = false
+                val p = player ?: return
+                p.setSeekParameters(SeekParameters.EXACT)
+                if (p.duration > 0) p.seekTo(p.duration * s.progress / 1000)
+                if (resumeAfterSeek) p.play()
+            }
+        })
+    }
+
+    private fun jump(ms: Long) {
+        val p = player ?: return
+        if (p.duration > 0) p.seekTo((p.currentPosition + ms).coerceIn(0, p.duration))
+    }
+
+    private fun releasePlayer() {
+        main.removeCallbacks(reviewTick)
+        reviewVideo.player = null
+        player?.release()
+        player = null
+        seeking = false
     }
 
     private fun closeReview() {
-        reviewVideo.stopPlayback()
+        releasePlayer()
         reviewLayer.visibility = View.GONE
         currentTake.delete()
         toTop()
@@ -536,7 +629,7 @@ class PrompterActivity : AppCompatActivity() {
     private fun saveTake() {
         btnSave.isEnabled = false
         btnSave.setText(R.string.saving)
-        reviewVideo.pause()
+        player?.pause()
         Thread {
             val ok = Gallery.save(this, currentTake, audio = audioMode) != null
             runOnUiThread {
@@ -673,6 +766,7 @@ class PrompterActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        player?.pause()
         stopFollow()
         stopLevelMeter()
         stopRecording()
@@ -681,6 +775,7 @@ class PrompterActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         Choreographer.getInstance().removeFrameCallback(frame)
+        releasePlayer()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

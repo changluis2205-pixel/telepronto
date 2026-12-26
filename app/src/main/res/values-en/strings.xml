@@ -119,4 +119,5 @@
     <string name="joined">Joined file saved to Recordings</string>
     <string name="join_error">Couldn\'t join them. Try videos recorded with the same camera.</string>
     <string name="recorded_with">Recorded with Telepronto</string>
+    <string name="cd_seek">Seek video</string>
 </resources>

@@ -167,13 +167,80 @@
         android:focusable="true"
         android:visibility="gone">
 
-        <VideoView
+        <!-- texture_view: con el tipo normal, la cámara de atrás puede tapar la imagen -->
+        <androidx.media3.ui.PlayerView
             android:id="@+id/reviewVideo"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_gravity="center"
             android:layout_marginTop="56dp"
-            android:layout_marginBottom="130dp" />
+            android:layout_marginBottom="200dp"
+            app:resize_mode="fit"
+            app:shutter_background_color="#000000"
+            app:surface_type="texture_view"
+            app:use_controller="false" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="98dp"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <SeekBar
+                android:id="@+id/reviewSeek"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:contentDescription="@string/cd_seek"
+                android:max="1000"
+                android:progressTint="@color/accent"
+                android:thumbTint="@color/accent" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/reviewBack"
+                    android:layout_width="64dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:text="−5 s"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <ImageButton
+                    android:id="@+id/reviewPlay"
+                    style="@style/Pill"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/cd_play"
+                    android:src="@drawable/ic_pause" />
+
+                <TextView
+                    android:id="@+id/reviewForward"
+                    android:layout_width="64dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:text="+5 s"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/reviewTime"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/reviewTitle"

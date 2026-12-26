@@ -119,4 +119,5 @@
     <string name="joined">Unión guardada en Grabaciones</string>
     <string name="join_error">No se pudieron unir. Prueba con videos grabados con la misma cámara.</string>
     <string name="recorded_with">Grabado con Telepronto</string>
+    <string name="cd_seek">Mover el video</string>
 </resources>
