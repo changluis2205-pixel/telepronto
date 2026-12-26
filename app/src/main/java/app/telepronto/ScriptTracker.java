@@ -1,0 +1,260 @@
+package app.telepronto;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Ubica en el guion las palabras que se van reconociendo.
+ * No usa nada de Android, así se puede probar en cualquier computador.
+ */
+public final class ScriptTracker {
+
+    private static final int TAIL = 10;      // palabras recientes que se comparan
+    private static final int AHEAD = 60;     // hasta dónde puede saltar hacia adelante
+    private static final int BACK = 80;      // hasta dónde puede volver si repites una frase
+
+    private final List<String> words = new ArrayList<>();     // sin tildes, para comparar
+    private final List<Integer> starts = new ArrayList<>();   // posición de cada palabra en el texto
+    private final List<String> phrases = new ArrayList<>();   // con tildes, para el reconocedor
+
+    private int cursor = -1;                 // última palabra dicha
+    private final List<String> history = new ArrayList<>();
+    private int skip = 0;                    // palabras de la frase actual que ya no cuentan
+    private int lastCount = 0;
+
+    public ScriptTracker(String text) {
+        StringBuilder phrase = new StringBuilder();
+        int inPhrase = 0;
+        int i = 0, n = text.length();
+        while (i < n) {
+            char c = text.charAt(i);
+            if (!Character.isLetterOrDigit(c)) {
+                if (c == '.' || c == '\n' || c == '?' || c == '!' || c == ';' || c == ':') {
+                    addPhrase(phrase); inPhrase = 0;
+                }
+                i++;
+                continue;
+            }
+            int s = i;
+            boolean digit = Character.isDigit(c);
+            while (i < n) {
+                char k = text.charAt(i);
+                if (digit) {
+                    boolean thousands = k == '.' && i + 3 < n && isDigits(text, i + 1, i + 4)
+                            && (i + 4 >= n || !Character.isDigit(text.charAt(i + 4)));
+                    if (!Character.isDigit(k) && !thousands) break;
+                } else if (!Character.isLetter(k) && Character.getType(k) != Character.NON_SPACING_MARK) break;
+                i++;
+            }
+            String raw = Normalizer.normalize(text.substring(s, i), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+            for (String w : digit ? numberWords(raw.replace(".", "")) : new String[]{raw}) {
+                words.add(plain(w));
+                starts.add(s);
+                if (phrase.length() > 0) phrase.append(' ');
+                phrase.append(w);
+                if (++inPhrase >= 40) { addPhrase(phrase); inPhrase = 0; }
+            }
+        }
+        addPhrase(phrase);
+    }
+
+    private void addPhrase(StringBuilder b) {
+        if (b.length() > 0) phrases.add(b.toString());
+        b.setLength(0);
+    }
+
+    private static boolean isDigits(String t, int a, int b) {
+        for (int k = a; k < b; k++) if (!Character.isDigit(t.charAt(k))) return false;
+        return true;
+    }
+
+    public int size() { return words.size(); }
+
+    /** Última palabra dicha (-1 si aún no empieza). */
+    public synchronized int cursor() { return cursor; }
+
+    /** Posición en el texto de la palabra que toca decir ahora. */
+    public synchronized int nextOffset() {
+        if (words.isEmpty()) return 0;
+        return starts.get(Math.min(cursor + 1, words.size() - 1));
+    }
+
+    /** Lista de frases del guion, en el formato que espera Vosk. */
+    public String grammar() {
+        StringBuilder b = new StringBuilder("[");
+        for (String p : new java.util.LinkedHashSet<>(phrases)) b.append('"').append(p).append("\", ");
+        return b.append("\"[unk]\"]").toString();
+    }
+
+    /** Empieza una toma nueva: el reconocedor parte sin palabras. */
+    public synchronized void newTake() {
+        lastCount = 0;
+        skip = 0;
+        history.clear();
+    }
+
+    /** El usuario movió el texto: se sigue desde la palabra que está en esa posición. */
+    public synchronized void moveTo(int offset) {
+        int k = 0;
+        while (k < starts.size() && starts.get(k) < offset) k++;
+        cursor = k - 1;
+        history.clear();
+        skip = lastCount;
+    }
+
+    /** Recibe lo reconocido en la frase actual. Devuelve true si cambió la posición. */
+    public synchronized boolean hear(String heard, boolean isFinal) {
+        List<String> now = new ArrayList<>();
+        for (String w : heard.trim().split("\\s+")) if (!w.isEmpty() && !w.startsWith("[")) now.add(plain(w));
+        lastCount = now.size();
+        List<String> fresh = now.subList(Math.min(skip, now.size()), now.size());
+        boolean moved = false;
+        if (!fresh.isEmpty()) {
+            List<String> all = new ArrayList<>(history);
+            all.addAll(fresh);
+            moved = locate(all.subList(Math.max(0, all.size() - TAIL), all.size()));
+        }
+        if (isFinal) {
+            history.addAll(fresh);
+            while (history.size() > TAIL) history.remove(0);
+            skip = 0;
+            lastCount = 0;
+        }
+        return moved;
+    }
+
+    /** Texto en pausa: esas palabras no cuentan cuando se reanude. */
+    public synchronized void ignore(String heard, boolean isFinal) {
+        String h = heard.trim();
+        int n = 0;
+        if (!h.isEmpty()) for (String w : h.split("\\s+")) if (!w.startsWith("[")) n++;
+        lastCount = isFinal ? 0 : n;
+        skip = lastCount;
+    }
+
+    private boolean locate(List<String> h) {
+        int m = h.size();
+        int from = Math.max(0, cursor - BACK), to = Math.min(words.size(), cursor + 1 + AHEAD);
+        int n = to - from;
+        if (n <= 0) return false;
+        float[][] s = new float[m + 1][n + 1];
+        int[][] hits = new int[m + 1][n + 1];
+        float best = 0f;
+        int bestJ = -1;
+        for (int i = 1; i <= m; i++) {
+            String w = h.get(i - 1);
+            for (int j = 1; j <= n; j++) {
+                float like = similarity(w, words.get(from + j - 1));
+                float weight = w.length() <= 3 ? 1f : 2f;
+                float diag = s[i - 1][j - 1] + (like > 0 ? like * weight : -0.7f);
+                float extra = s[i - 1][j] - 0.6f;       // dijo una palabra que no está
+                float jump = s[i][j - 1] - 0.5f;        // se saltó una del guion
+                float v = Math.max(0f, Math.max(diag, Math.max(extra, jump)));
+                s[i][j] = v;
+                if (v == 0f) continue;
+                if (v == diag) hits[i][j] = hits[i - 1][j - 1] + (like > 0 ? 1 : 0);
+                else if (v == extra) hits[i][j] = hits[i - 1][j];
+                else hits[i][j] = hits[i][j - 1];
+
+                // Solo cuenta si termina calzando en una de las dos últimas palabras dichas
+                if (i < m - 1 || like <= 0 || v != diag) continue;
+                int d = from + j - 1 - cursor;
+                if (!enough(d, hits[i][j], v, w.length())) continue;
+                float rank = v - 0.15f * Math.abs(d - 1) - (d < 0 ? 2f : 0f) - (m - i) * 0.5f;
+                if (rank > best) { best = rank; bestJ = from + j - 1; }
+            }
+        }
+        if (bestJ < 0 || bestJ == cursor) return false;
+        cursor = bestJ;
+        return true;
+    }
+
+    /** Mientras más lejos el salto, más palabras seguidas tienen que calzar. */
+    private static boolean enough(int d, int hits, float score, int len) {
+        if (d == 0 || d == 1) return true;
+        if (d == 2) return hits >= 2 || len >= 5;
+        if (d > 2 && d <= 5) return hits >= 2 && score >= 2.5f;
+        if (d > 5 && d <= 14) return hits >= 3 && score >= 4f;
+        return hits >= 4 && score >= 6f;
+    }
+
+    static float similarity(String a, String b) {
+        if (a.equals(b)) return 1f;
+        int max = Math.max(a.length(), b.length());
+        if (Math.min(a.length(), b.length()) < 4) return 0f;
+        int e = edits(a, b);
+        if (e == 1 || (e == 2 && max >= 8)) return 0.7f;
+        return 0f;
+    }
+
+    private static int edits(String a, String b) {
+        if (Math.abs(a.length() - b.length()) > 2) return 9;
+        int[] p = new int[b.length() + 1];
+        for (int j = 0; j < p.length; j++) p[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int prev = p[0];
+            p[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int t = p[j];
+                p[j] = Math.min(Math.min(p[j], p[j - 1]) + 1, prev + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                prev = t;
+            }
+        }
+        return p[b.length()];
+    }
+
+    static String plain(String w) {
+        return Normalizer.normalize(w.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+    }
+
+    // ---- Números escritos con cifras: "6.990" se dice "seis mil novecientos noventa" ----
+
+    private static final String[] UNITS = ("cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece "
+            + "catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés "
+            + "veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve").split(" ");
+    private static final String[] TENS = "x x x treinta cuarenta cincuenta sesenta setenta ochenta noventa".split(" ");
+    private static final String[] HUNDREDS = ("x ciento doscientos trescientos cuatrocientos quinientos seiscientos "
+            + "setecientos ochocientos novecientos").split(" ");
+
+    static String[] numberWords(String digits) {
+        if (digits.length() > 6) return new String[]{digits};
+        return number(Integer.parseInt(digits)).split(" ");
+    }
+
+    private static String number(int v) {
+        if (v < 30) return UNITS[v];
+        if (v < 100) return TENS[v / 10] + (v % 10 == 0 ? "" : " y " + UNITS[v % 10]);
+        if (v == 100) return "cien";
+        if (v < 1000) return HUNDREDS[v / 100] + (v % 100 == 0 ? "" : " " + number(v % 100));
+        String k = v / 1000 == 1 ? "mil" : number(v / 1000).replaceAll("uno$", "un") + " mil";
+        return k + (v % 1000 == 0 ? "" : " " + number(v % 1000));
+    }
+
+    // ---- ¿El guion está en español? El reconocedor por ahora solo sabe español ----
+
+    private static Set<String> set(String s) { return new HashSet<>(Arrays.asList(s.split(" "))); }
+
+    private static final Set<String> ES = set("el los las y en una con por para es lo del al pero muy hay como más está esto eso cuando porque también si ya tu su mi yo hola");
+    private static final List<Set<String>> OTHERS = Arrays.asList(
+            set("the and of to in is you that it for with this are on your my we have not"),
+            set("o os as e em um uma com por para é do da não mais mas você isso está muito seu ao no na"),
+            set("le les et en un une avec pour est du des dans pas vous je nous ce qui sur il"),
+            set("il lo gli e in un una con per è del della non più ma che di sono questo si"),
+            set("der die das und in ein eine mit für ist nicht ich sie wir zu den auf es von"));
+
+    public static boolean isSpanish(String text) {
+        int es = 0;
+        int[] o = new int[OTHERS.size()];
+        for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) {
+            if (ES.contains(w)) es++;
+            for (int i = 0; i < o.length; i++) if (OTHERS.get(i).contains(w)) o[i]++;
+        }
+        for (int v : o) if (v > es) return false;
+        return true;
+    }
+}

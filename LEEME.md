@@ -7,6 +7,7 @@ Grabación en calidad completa gratis, sin marca de agua, sin cuentas y sin inte
 - Graba en Full HD (o la mejor calidad que tenga el teléfono) con cámara frontal o trasera, con audio.
 - El video se guarda en la galería, en Movies/Telepronto. Sin marca de agua.
 - Cuenta regresiva de 3 s; el texto arranca solo al empezar a grabar.
+- Sigue tu voz palabra por palabra en guiones en español, sin internet (motor Vosk). En otros idiomas avanza según el volumen.
 - Tocar el texto lo pausa o lo reanuda; arrastrarlo con el dedo sirve para retroceder o adelantar.
 - Velocidad y tamaño de letra se ajustan en vivo, también mientras grabas.
 - Control remoto: un botón Bluetooth de selfie (de los baratos) o los botones de volumen.
@@ -41,6 +42,6 @@ Requiere Android 10 o superior. Por ahora funciona solo en vertical (9:16, el fo
 - Si quieres otro nombre o ícono, se cambia en `AndroidManifest.xml` (android:label) y en `res/drawable/ic_fg.xml`.
 
 ## Próximas mejoras posibles
-- Desplazamiento por voz en español (el texto avanza cuando hablas). La mayoría de las apps solo lo hacen en inglés.
+- Seguimiento palabra por palabra en otros idiomas (hoy, solo español).
 - Modo horizontal (16:9) para YouTube.
 - Marcas en el guion para pausas o énfasis.

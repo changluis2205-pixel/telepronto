@@ -32,5 +32,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Telepronto.apk
-          gh release delete ultima -y --cleanup-tag || true
-          gh release create ultima Telepronto.apk --title "Telepronto (última versión)" --notes "APK de prueba para instalar en Android 10 o superior."
+          if [ "$GITHUB_REF_NAME" = "main" ] || [ "$GITHUB_REF_NAME" = "master" ]; then
+            gh release delete ultima -y --cleanup-tag || true
+            gh release create ultima Telepronto.apk --title "Telepronto (última versión)" --notes "APK de prueba para instalar en Android 10 o superior."
+          else
+            # Las ramas de prueba no reemplazan la versión que ya funciona
+            gh release delete "prueba-$GITHUB_REF_NAME" -y --cleanup-tag || true
+            gh release create "prueba-$GITHUB_REF_NAME" Telepronto.apk --prerelease --target "$GITHUB_SHA" --title "Telepronto (prueba: $GITHUB_REF_NAME)" --notes "Versión en prueba."
+          fi

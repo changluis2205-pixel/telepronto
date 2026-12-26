@@ -96,7 +96,15 @@ class PrompterActivity : AppCompatActivity() {
     private var gate = 1f
     private var levelRec: AudioRecord? = null
     @Volatile private var levelRunning = false
+    // Seguimiento palabra por palabra (guiones en español); si no se puede, queda el modo por volumen
+    private var tracker: ScriptTracker? = null
+    private var voiceModel: org.vosk.Model? = null
+    private var follow: VoiceFollow? = null
+    private var needFollow = false
+    private var glide = 0f
+
     private var touching = false
+    private var touchY = 0
     private var pos = 0f
     private var lastFrame = 0L
     private val main = Handler(Looper.getMainLooper())
@@ -105,6 +113,8 @@ class PrompterActivity : AppCompatActivity() {
         override fun doFrame(t: Long) {
             if (lastFrame != 0L && scrolling && !touching) {
                 val dt = (t - lastFrame) / 1_000_000_000f
+                if (follow != null) followStep(dt.coerceAtMost(0.1f))
+                else {
                 if (voiceOn) {
                     val talking = SystemClock.elapsedRealtime() - lastVoiceAt < 650
                     val target = if (talking) 1f else 0f
@@ -114,6 +124,7 @@ class PrompterActivity : AppCompatActivity() {
                 pos += pxPerSecond() * dt * gate
                 val max = (text.height - scroll.height).coerceAtLeast(0).toFloat()
                 if (pos >= max) { pos = max; setScrolling(false) }
+                }
                 scroll.scrollTo(0, pos.toInt())
             }
             updateHighlight()
@@ -185,7 +196,20 @@ class PrompterActivity : AppCompatActivity() {
         btnSave.setOnClickListener { saveTake() }
         btnRetake.setOnClickListener { closeReview() }
 
-        text.setText(ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: "", TextView.BufferType.SPANNABLE)
+        val body = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
+        text.setText(body, TextView.BufferType.SPANNABLE)
+        if (voiceOn && ScriptTracker.isSpanish(body)) {
+            val tr = ScriptTracker(body)
+            if (tr.size() > 0) {
+                tracker = tr
+                VoiceModel.load(this) { m ->
+                    if (isDestroyed) return@load
+                    voiceModel = m
+                    if (m == null) toast(getString(R.string.voice_fallback))
+                    else if (needFollow) startFollow()
+                }
+            }
+        }
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
         if (settings.mirror) text.scaleX = -1f
         updateLabels()
@@ -258,7 +282,9 @@ class PrompterActivity : AppCompatActivity() {
         if (settings.hlColor == 0) return
         val layout = text.layout ?: return
         val sp = text.text as? android.text.Spannable ?: return
-        val line = layout.getLineForVertical(scroll.scrollY + text.lineHeight / 2)
+        val tr = tracker
+        val line = if (follow != null && scrolling && !touching && tr != null) layout.getLineForOffset(tr.nextOffset())
+        else layout.getLineForVertical(scroll.scrollY + text.lineHeight / 2)
         if (line == hlLine) return
         hlLine = line
         val start = if (settings.hlKeep) 0 else layout.getLineStart(line)
@@ -277,7 +303,68 @@ class PrompterActivity : AppCompatActivity() {
         playPause.setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
+    // ---------- Seguimiento palabra por palabra ----------
+
+    /** Lleva a la línea de lectura la palabra que toca decir, con un movimiento suave. */
+    private fun followStep(dt: Float) {
+        val layout = text.layout ?: return
+        val off = tracker?.nextOffset() ?: return
+        val line = layout.getLineForOffset(off)
+        val a = layout.getLineStart(line)
+        val b = layout.getLineEnd(line)
+        val part = if (b > a) (off - a).toFloat() / (b - a) else 0f
+        val h = layout.getLineBottom(line) - layout.getLineTop(line)
+        val max = (text.height - scroll.height).coerceAtLeast(0).toFloat()
+        // La línea no empieza a subir hasta que vas por la mitad
+        val target = (layout.getLineTop(line) + h * ((part - 0.5f) * 1.2f).coerceAtLeast(0f)).coerceAtMost(max)
+        val want = (target - pos) * 5f
+        glide += (want - glide) * (dt * 10f).coerceAtMost(1f)
+        pos = (pos + glide * dt).coerceIn(0f, max)
+        guide.alpha = 1f
+        scroll.scrollTo(0, pos.toInt())
+    }
+
+    private fun startFollow() {
+        needFollow = true
+        val m = voiceModel ?: return
+        val tr = tracker ?: return
+        if (follow != null || !has(Manifest.permission.RECORD_AUDIO)) return
+        // Ensayar: este micrófono reemplaza al medidor de volumen
+        if (levelRunning) stopLevelMeter()
+        tr.newTake()
+        syncTracker()
+        val src = if (practice || audioMode) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.CAMCORDER
+        lateinit var f: VoiceFollow
+        f = VoiceFollow(m, tr, src, { scrolling && !touching }, { onLevel(it) }, {
+            main.post {
+                if (follow === f) {
+                    follow = null
+                    toast(getString(R.string.voice_fallback))
+                    if (practice) startLevelMeter()
+                }
+            }
+        })
+        follow = f
+        f.start()
+    }
+
+    private fun stopFollow() {
+        needFollow = false
+        follow?.stop()
+        follow = null
+    }
+
+    /** Si moviste el texto a mano, el seguimiento parte desde la línea que quedó en la guía. */
+    private fun syncTracker() {
+        val layout = text.layout ?: return
+        val line = layout.getLineForVertical(scroll.scrollY + text.lineHeight / 2)
+        tracker?.moveTo(layout.getLineStart(line))
+        glide = 0f
+    }
+
     private fun toTop() {
+        tracker?.moveTo(0)
+        glide = 0f
         pos = 0f
         scroll.scrollTo(0, 0)
     }
@@ -293,10 +380,13 @@ class PrompterActivity : AppCompatActivity() {
         scroll.setOnTouchListener { _, e ->
             gd.onTouchEvent(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> touching = true
+                MotionEvent.ACTION_DOWN -> { touching = true; touchY = scroll.scrollY }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     touching = false
-                    scroll.post { pos = scroll.scrollY.toFloat() }
+                    scroll.post {
+                        pos = scroll.scrollY.toFloat()
+                        if (kotlin.math.abs(scroll.scrollY - touchY) > text.lineHeight / 2) syncTracker()
+                    }
                 }
             }
             false
@@ -380,7 +470,12 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     private fun begin() {
-        if (practice) { startLevelMeter(); setScrolling(true); return }
+        if (practice) {
+            startFollow()
+            if (follow == null) startLevelMeter()
+            setScrolling(true)
+            return
+        }
         if (audioMode) startAudio() else startRecording()
     }
 
@@ -398,13 +493,15 @@ class PrompterActivity : AppCompatActivity() {
                     timerTv.visibility = View.VISIBLE
                     main.post(tick)
                     setRecUi(true)
+                    startFollow()
                     setScrolling(true)
                 }
                 is VideoRecordEvent.Status -> {
-                    if (voiceOn) onLevel(ev.recordingStats.audioStats.audioAmplitude)
+                    if (voiceOn && follow == null) onLevel(ev.recordingStats.audioStats.audioAmplitude)
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
+                    stopFollow()
                     if (!ev.hasError() || take.length() > 0) showReview()
                     else toast(getString(R.string.rec_error, ev.error))
                     timerTv.visibility = View.GONE
@@ -495,7 +592,7 @@ class PrompterActivity : AppCompatActivity() {
     private val audioPoll = object : Runnable {
         override fun run() {
             val r = audioRec ?: return
-            try { onLevel(r.maxAmplitude / 32767.0) } catch (e: Exception) { }
+            if (follow == null) try { onLevel(r.maxAmplitude / 32767.0) } catch (e: Exception) { }
             main.postDelayed(this, 80)
         }
     }
@@ -524,11 +621,13 @@ class PrompterActivity : AppCompatActivity() {
         timerTv.visibility = View.VISIBLE
         main.post(tick)
         setRecUi(true)
+        startFollow()
         setScrolling(true)
     }
 
     private fun stopAudio() {
         val r = audioRec ?: return
+        stopFollow()
         audioRec = null
         val ok = try { r.stop(); true } catch (e: Exception) { false }
         r.release()
@@ -562,7 +661,7 @@ class PrompterActivity : AppCompatActivity() {
                 if (event.repeatCount == 0) onRecPressed(); true
             }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP -> {
-                pos = (pos - text.lineHeight * 2).coerceAtLeast(0f); scroll.scrollTo(0, pos.toInt()); true
+                pos = (pos - text.lineHeight * 2).coerceAtLeast(0f); scroll.scrollTo(0, pos.toInt()); syncTracker(); true
             }
             else -> super.onKeyDown(keyCode, event)
         }
@@ -570,6 +669,7 @@ class PrompterActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        stopFollow()
         stopLevelMeter()
         stopRecording()
         setScrolling(false)
