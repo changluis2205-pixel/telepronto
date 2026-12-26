@@ -4,7 +4,7 @@ on:
   push:
     paths: ["prueba/**", "app/src/androidTest/**", ".github/workflows/probar.yml"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   probar:
     runs-on: ubuntu-latest
@@ -29,6 +29,11 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -camera-front emulated -camera-back emulated
           script: bash prueba/recorrer.sh
-      - uses: actions/upload-artifact@v4
+      - name: Publicar fotos de la prueba
         if: always()
-        with: { name: fotos, path: fotos }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr fotos.zip fotos
+          gh release delete prueba-fotos -y --cleanup-tag || true
+          gh release create prueba-fotos fotos.zip --prerelease --title "Fotos de la prueba automática" --notes "Pantallas de la última prueba en teléfono virtual."

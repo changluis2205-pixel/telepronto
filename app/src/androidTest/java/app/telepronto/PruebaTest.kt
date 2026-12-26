@@ -32,6 +32,44 @@ class PruebaTest {
         return r!!
     }
 
+    private fun foto(name: String) {
+        val dir = File(ctx.getExternalFilesDir(null), "prueba").apply { mkdirs() }
+        ins.uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+    }
+
+    /** Pantalla de repaso con subtítulos: se ven, se cambia el estilo y se guarda. */
+    @Test
+    fun repasoConSubtitulos() {
+        val guion = ins.context.assets.open("guion.txt").bufferedReader().readText()
+        val s = Script.create("Prueba", guion)
+        ScriptStore(ctx).upsert(s)
+        Settings(ctx).apply { subStyle = 1; subPos = 0 }
+        val a = ins.startActivitySync(android.content.Intent(ctx, PrompterActivity::class.java)
+            .putExtra("id", s.id).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PrompterActivity
+        Thread.sleep(4000)
+        ins.context.assets.open("video.mp4").use { i -> File(ctx.cacheDir, "toma.mp4").outputStream().use { i.copyTo(it) } }
+        val words = guion.split(Regex("\\s+"))
+        val cues = ScriptTracker.subtitles(guion, { true }, words.map { it.lowercase().trim('.', '?', '¿', ',') },
+            LongArray(words.size) { it * 480L }, LongArray(words.size) { it * 480L + 450 })
+        val before = Gallery.list(ctx).count { it.name.contains("_subtitulos") }
+        ins.runOnMainSync {
+            a.javaClass.getDeclaredField("cues").apply { isAccessible = true }.set(a, cues)
+            a.javaClass.getDeclaredMethod("showReview").apply { isAccessible = true }.invoke(a)
+        }
+        Thread.sleep(3500); foto("repaso_color")
+        ins.runOnMainSync { a.findViewById<android.view.View>(R.id.sub2).performClick(); a.findViewById<android.view.View>(R.id.subPos).performClick() }
+        Thread.sleep(1500); foto("repaso_caja_medio")
+        ins.runOnMainSync { a.findViewById<android.view.View>(R.id.sub3).performClick(); a.findViewById<android.view.View>(R.id.reviewBack).performClick() }
+        Thread.sleep(1500); foto("repaso_grande")
+        ins.runOnMainSync { a.findViewById<android.view.View>(R.id.btnSave).performClick() }
+        Thread.sleep(2500); foto("repaso_guardando")
+        var n = 0
+        while (Gallery.list(ctx).count { it.name.contains("_subtitulos") } <= before && n++ < 200) Thread.sleep(1000)
+        assertTrue("copia con subtítulos", n < 200)
+        Thread.sleep(1500); foto("repaso_listo")
+        ins.runOnMainSync { a.finish() }
+    }
+
     @Test
     fun vozYSubtitulos() {
         assertTrue("descarga", onMain({ VoiceModel.download(ctx, {}, it) }, 300))

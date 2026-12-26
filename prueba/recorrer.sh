@@ -14,19 +14,22 @@ P
   sleep "${2:-2}"; }
 adb logcat -c
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb shell cmd locale set-app-locales $P --locales es-CL
 adb shell am start -W -n $P/.MainActivity; sleep 5; foto 1_inicio
 toca 'id/btnMenu"'; foto 2_menu
-toca 'Cómo se usa|How to use'; foto 3_ayuda; adb shell input keyevent 4; sleep 1
+toca 'Cómo se usa'; foto 3_ayuda; adb shell input keyevent 4; sleep 1
 toca 'id/btnPractice"' 3; foto 4_pregunta_voz
-toca 'text="(Seguir sin ella|Continue without it)"' 4; adb shell input keyevent 4; sleep 2
+toca 'text="Seguir sin ella"' 4; adb shell input keyevent 4; sleep 2
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee fotos/prueba.txt
-adb pull /sdcard/Android/data/$P/files/prueba fotos/ 
+adb pull /sdcard/Android/data/$P/files/prueba fotos/
+# En el teleprompter todo se mueve: se usa la tecla de volumen, que inicia y detiene
 adb shell am start -W -n $P/.MainActivity; sleep 4
-toca 'id/btnPractice"' 4; foto 5_ensayar; toca 'id/rec"' 7; foto 6_ensayando; adb shell input keyevent 4; sleep 2
-toca 'id/btnRecord"' 6; foto 7_camara; toca 'id/rec"' 14; foto 8_grabando; toca 'id/rec"' 5; foto 9_revision
-toca 'id/reviewBack"' 1; foto 10_retroceder; toca 'id/btnSave"' 6; foto 11_guardado
-adb shell input keyevent 4; sleep 2; toca 'id/btnVideos"' 4; foto 12_videos
+toca 'id/btnPractice"' 4; adb shell input keyevent 25; sleep 7; foto 6_ensayando; adb shell input keyevent 4; sleep 3
+toca 'id/btnRecord"' 6; foto 7_camara; adb shell input keyevent 25; sleep 14; foto 8_grabando; adb shell input keyevent 25; sleep 5; foto 9_revision
+adb shell input swipe 700 1964 200 1964 600; sleep 1; foto 10_retroceder
+adb shell input tap 760 2270; sleep 7; foto 11_guardado
+adb shell input keyevent 4; sleep 3; toca 'id/btnVideos"' 4; foto 12_videos
 adb logcat -d > fotos/registro.txt
-grep -E "FATAL|Telepronto|AndroidRuntime" fotos/registro.txt | tail -40 | tee fotos/errores.txt
+grep -E "FATAL|Telepronto|AndroidRuntime: (at|java|Caused|Process)|E AndroidRuntime" fotos/registro.txt | tail -40 | tee fotos/errores.txt
 ! grep -q "FATAL EXCEPTION" fotos/registro.txt && grep -q "^OK" fotos/prueba.txt
