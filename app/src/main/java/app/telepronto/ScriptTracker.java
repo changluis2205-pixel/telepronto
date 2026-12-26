@@ -16,6 +16,7 @@ public final class ScriptTracker {
 
     private static final int TAIL = 10;      // palabras recientes que se comparan
     private static final int AHEAD = 60;     // hasta dónde puede saltar hacia adelante
+    private static final int NEAR = 5;       // avance que no necesita confirmación
     private static final int BACK = 80;      // hasta dónde puede volver si repites una frase
 
     private final List<String> words = new ArrayList<>();     // sin tildes, para comparar
@@ -26,6 +27,11 @@ public final class ScriptTracker {
     private final List<String> history = new ArrayList<>();
     private int skip = 0;                    // palabras de la frase actual que ya no cuentan
     private int lastCount = 0;
+
+    // Un salto largo (repetiste o te saltaste una frase) se confirma antes de mover el texto
+    private int spoken = 0;                  // palabras oídas en frases ya cerradas
+    private int spokenAtMove = 0;            // cuántas se habían oído en el último avance
+    private int maybe = -1, maybeFrom = -1, maybeSpoken = 0;
 
     public ScriptTracker(String text) {
         StringBuilder phrase = new StringBuilder();
@@ -96,6 +102,9 @@ public final class ScriptTracker {
         lastCount = 0;
         skip = 0;
         history.clear();
+        spoken = 0;
+        spokenAtMove = 0;
+        maybe = -1;
     }
 
     /** El usuario movió el texto: se sigue desde la palabra que está en esa posición. */
@@ -105,6 +114,8 @@ public final class ScriptTracker {
         cursor = k - 1;
         history.clear();
         skip = lastCount;
+        spokenAtMove = spoken + lastCount;
+        maybe = -1;
     }
 
     /** Recibe lo reconocido en la frase actual. Devuelve true si cambió la posición. */
@@ -123,6 +134,7 @@ public final class ScriptTracker {
             history.addAll(fresh);
             while (history.size() > TAIL) history.remove(0);
             skip = 0;
+            spoken += now.size();
             lastCount = 0;
         }
         return moved;
@@ -169,14 +181,28 @@ public final class ScriptTracker {
                 if (rank > best) { best = rank; bestJ = from + j - 1; }
             }
         }
-        if (bestJ < 0 || bestJ == cursor) return false;
+        if (bestJ < 0) return false;
+        int d = bestJ - cursor;
+        int total = spoken + lastCount;
+        // El reconocedor corrige palabras sobre la marcha: eso no es volver atrás
+        if (d <= 0 && d >= -4) { maybe = -1; return false; }
+        if (d < 0 || d > NEAR) {
+            if (d < 0 && total < spokenAtMove + 4) { maybe = -1; return false; }
+            boolean same = maybe >= 0 && bestJ >= maybe && bestJ - maybe <= 4;
+            if (!same) { maybeFrom = bestJ; maybeSpoken = total; }
+            maybe = bestJ;
+            if (bestJ < maybeFrom + 2 || total < maybeSpoken + 2) return false;
+        }
+        maybe = -1;
         cursor = bestJ;
+        spokenAtMove = total;
         return true;
     }
 
     /** Mientras más lejos el salto, más palabras seguidas tienen que calzar. */
     private static boolean enough(int d, int hits, float score, int len) {
-        if (d == 0 || d == 1) return true;
+        if (d == 0) return true;
+        if (d == 1) return hits >= 2 || len >= 4;
         if (d == 2) return hits >= 2 || len >= 5;
         if (d > 2 && d <= 5) return hits >= 2 && score >= 2.5f;
         if (d > 5 && d <= 14) return hits >= 3 && score >= 4f;

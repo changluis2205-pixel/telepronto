@@ -317,8 +317,11 @@ class PrompterActivity : AppCompatActivity() {
         val max = (text.height - scroll.height).coerceAtLeast(0).toFloat()
         // La línea no empieza a subir hasta que vas por la mitad
         val target = (layout.getLineTop(line) + h * ((part - 0.5f) * 1.2f).coerceAtLeast(0f)).coerceAtMost(max)
-        val want = (target - pos) * 5f
-        glide += (want - glide) * (dt * 10f).coerceAtMost(1f)
+        // Solo sube si de verdad volviste a una frase anterior; nunca por un ajuste pequeño
+        val goal = if (target < pos && pos - target < h * 1.5f) pos else target
+        // Movimiento sin rebote: se acerca y se detiene
+        val want = (goal - pos) * 4f
+        glide += (want - glide) * (dt * 16f).coerceAtMost(1f)
         pos = (pos + glide * dt).coerceIn(0f, max)
         guide.alpha = 1f
         scroll.scrollTo(0, pos.toInt())

@@ -11,8 +11,8 @@ android {
         applicationId = "app.telepronto"
         minSdk = 29
         targetSdk = 34
-        versionCode = 12
-        versionName = "2.7"
+        versionCode = 13
+        versionName = "2.7.1"
         // Celulares reales; deja fuera los emuladores para que la app pese menos
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
