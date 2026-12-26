@@ -199,15 +199,14 @@ class PrompterActivity : AppCompatActivity() {
         val body = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
         text.setText(body, TextView.BufferType.SPANNABLE)
         if (voiceOn && ScriptTracker.isSpanish(body)) {
-            val tr = ScriptTracker(body)
-            if (tr.size() > 0) {
+            VoiceModel.load(this) { m ->
+                if (isDestroyed) return@load
+                if (m == null) { toast(getString(R.string.voice_fallback)); return@load }
+                val tr = ScriptTracker(body, VoskVocabulary(m))
+                if (tr.size() == 0) return@load
                 tracker = tr
-                VoiceModel.load(this) { m ->
-                    if (isDestroyed) return@load
-                    voiceModel = m
-                    if (m == null) toast(getString(R.string.voice_fallback))
-                    else if (needFollow) startFollow()
-                }
+                voiceModel = m
+                if (needFollow) startFollow()
             }
         }
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSize.toFloat())
@@ -554,12 +553,14 @@ class PrompterActivity : AppCompatActivity() {
     }
 
     /** Recibe un nivel de 0 a 1 y decide si estás hablando, adaptándose al ruido del lugar. */
-    private fun onLevel(level: Double) {
+    private fun onLevel(level: Double): Boolean {
         if (level < noiseFloor * 1.5) noiseFloor = noiseFloor * 0.95 + level * 0.05
         else noiseFloor = (noiseFloor * 0.999 + level * 0.001)
         noiseFloor = noiseFloor.coerceIn(0.005, 0.2)
         val threshold = maxOf(0.035, noiseFloor * 2.8)
-        if (level > threshold) lastVoiceAt = SystemClock.elapsedRealtime()
+        val talking = level > threshold
+        if (talking) lastVoiceAt = SystemClock.elapsedRealtime()
+        return talking
     }
 
     /** Para Ensayar: escucha el micrófono solo para medir el volumen (no graba nada). */

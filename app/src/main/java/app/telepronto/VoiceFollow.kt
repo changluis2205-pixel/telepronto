@@ -13,6 +13,25 @@ import org.vosk.Recognizer
 import java.io.File
 import java.util.concurrent.Executors
 
+/** Pregunta al motor si conoce una palabra; si no se puede preguntar, supone que sí. */
+class VoskVocabulary(private val model: Model) : ScriptTracker.Vocabulary {
+    private val find = try {
+        com.sun.jna.Function.getFunction("vosk", "vosk_model_find_word")
+    } catch (e: Throwable) {
+        Log.e("Telepronto", "No se pudo consultar el vocabulario", e)
+        null
+    }
+
+    override fun has(word: String): Boolean {
+        val f = find ?: return true
+        return try {
+            f.invokeInt(arrayOf<Any>(model.pointer, (word + "\u0000").toByteArray(Charsets.UTF_8))) >= 0
+        } catch (e: Throwable) {
+            true
+        }
+    }
+}
+
 /** Modelo de voz en español. Va dentro de la app: no usa internet ni envía nada. */
 object VoiceModel {
     private const val ASSETS = "voz-es"
@@ -66,7 +85,7 @@ class VoiceFollow(
     private val tracker: ScriptTracker,
     private val source: Int,
     private val listening: () -> Boolean,
-    private val onLevel: (Double) -> Unit,
+    private val onLevel: (Double) -> Boolean,
     private val onFail: () -> Unit
 ) {
     @Volatile private var running = false
@@ -106,13 +125,14 @@ class VoiceFollow(
                 // Silencio digital: el sistema no le está dando el micrófono a la app
                 silent = if (peak == 0) silent + 1 else 0
                 check(silent < 20) { "el micrófono no entrega sonido" }
-                onLevel(peak / 32768.0)
+                val talking = onLevel(peak / 32768.0)
                 val end = rz.acceptWaveForm(buf, n)
                 val said = if (end) JSONObject(rz.result).optString("text")
                 else JSONObject(rz.partialResult).optString("partial")
                 if (!running) break
                 if (listening()) {
-                    if (end || said != last) tracker.hear(said, end)
+                    val moved = (end || said != last) && tracker.hear(said, end)
+                    if (talking && !moved) tracker.voiced(n * 1000 / RATE)
                 } else {
                     // En pausa: lo que se diga no mueve el texto
                     tracker.ignore(said, end)

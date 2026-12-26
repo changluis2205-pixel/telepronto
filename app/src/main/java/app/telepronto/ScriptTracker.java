@@ -21,6 +21,7 @@ public final class ScriptTracker {
 
     private final List<String> words = new ArrayList<>();     // sin tildes, para comparar
     private final List<Integer> starts = new ArrayList<>();   // posición de cada palabra en el texto
+    private final List<Boolean> mute = new ArrayList<>();     // el motor no la conoce: no se puede oír
     private final List<String> phrases = new ArrayList<>();   // con tildes, para el reconocedor
 
     private int cursor = -1;                 // última palabra dicha
@@ -33,14 +34,23 @@ public final class ScriptTracker {
     private int spokenAtMove = 0;            // cuántas se habían oído en el último avance
     private int maybe = -1, maybeFrom = -1, maybeSpoken = 0;
 
-    public ScriptTracker(String text) {
+    /** Dice si el motor de voz conoce una palabra. */
+    public interface Vocabulary { boolean has(String word); }
+
+    // Tiempo de voz sin avanzar, para no quedarse pegado en una palabra que el motor no entiende
+    private int voicedMs = 0;
+    private boolean passed = false;
+
+    public ScriptTracker(String text) { this(text, w -> true); }
+
+    public ScriptTracker(String text, Vocabulary vocab) {
         StringBuilder phrase = new StringBuilder();
         int inPhrase = 0;
         int i = 0, n = text.length();
         while (i < n) {
             char c = text.charAt(i);
             if (!Character.isLetterOrDigit(c)) {
-                if (c == '.' || c == '\n' || c == '?' || c == '!' || c == ';' || c == ':') {
+                if (c == '.' || c == '?' || c == '!' || c == ';' || c == ':') {
                     addPhrase(phrase); inPhrase = 0;
                 }
                 i++;
@@ -58,8 +68,9 @@ public final class ScriptTracker {
                 i++;
             }
             String raw = Normalizer.normalize(text.substring(s, i), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
-            for (String w : digit ? numberWords(raw.replace(".", "")) : new String[]{raw}) {
+            for (String w : digit ? numberWords(raw.replace(".", "")) : pieces(raw, vocab)) {
                 words.add(plain(w));
+                mute.add(!vocab.has(w));
                 starts.add(s);
                 if (phrase.length() > 0) phrase.append(' ');
                 phrase.append(w);
@@ -67,6 +78,58 @@ public final class ScriptTracker {
             }
         }
         addPhrase(phrase);
+    }
+
+    /** Una palabra desconocida se busca en pedazos: "ideomotor" se oye como "ideo motor". */
+    static String[] pieces(String w, Vocabulary v) {
+        if (v.has(w) || w.length() < 6) return new String[]{w};
+        int n = w.length(), bestMin = 0;
+        String[] best = null;
+        for (int i = 3; i <= n - 3; i++) {
+            String a = w.substring(0, i), b = w.substring(i);
+            if (v.has(a) && v.has(b) && Math.min(i, n - i) > bestMin) {
+                bestMin = Math.min(i, n - i);
+                best = new String[]{a, b};
+            }
+        }
+        if (best != null) return best;
+        for (int i = 3; i <= n - 6; i++) {
+            if (!v.has(w.substring(0, i))) continue;
+            for (int j = i + 3; j <= n - 3; j++) {
+                int min = Math.min(i, Math.min(j - i, n - j));
+                if (min > bestMin && v.has(w.substring(i, j)) && v.has(w.substring(j))) {
+                    bestMin = min;
+                    best = new String[]{w.substring(0, i), w.substring(i, j), w.substring(j)};
+                }
+            }
+        }
+        return best != null ? best : new String[]{w};
+    }
+
+    /**
+     * Avisa cuánto tiempo de voz se oyó. Si toca una palabra que el motor no conoce, se da por dicha
+     * cuando pasó el tiempo de pronunciarla. Una palabra larga mal entendida también se deja pasar, una sola vez.
+     */
+    public synchronized boolean voiced(int ms) {
+        int next = cursor + 1;
+        if (next >= words.size()) return false;
+        voicedMs += ms;
+        int len = words.get(next).length();
+        boolean unknown = mute.get(next);
+        if (unknown ? voicedMs < 250 + len * 65 : passed || len < 7 || voicedMs < 2200) return false;
+        cursor = next;
+        voicedMs = 0;
+        if (!unknown) passed = true;
+        maybe = -1;
+        return true;
+    }
+
+    /** Palabras de distancia, sin contar las que no se pueden oír. */
+    private int distance(int to) {
+        if (to <= cursor) return to - cursor;
+        int d = 0;
+        for (int k = cursor + 1; k <= to; k++) if (!mute.get(k) || k == to) d++;
+        return d;
     }
 
     private void addPhrase(StringBuilder b) {
@@ -105,6 +168,8 @@ public final class ScriptTracker {
         spoken = 0;
         spokenAtMove = 0;
         maybe = -1;
+        voicedMs = 0;
+        passed = false;
     }
 
     /** El usuario movió el texto: se sigue desde la palabra que está en esa posición. */
@@ -116,6 +181,8 @@ public final class ScriptTracker {
         skip = lastCount;
         spokenAtMove = spoken + lastCount;
         maybe = -1;
+        voicedMs = 0;
+        passed = false;
     }
 
     /** Recibe lo reconocido en la frase actual. Devuelve true si cambió la posición. */
@@ -165,7 +232,7 @@ public final class ScriptTracker {
                 float weight = w.length() <= 3 ? 1f : 2f;
                 float diag = s[i - 1][j - 1] + (like > 0 ? like * weight : -0.7f);
                 float extra = s[i - 1][j] - 0.6f;       // dijo una palabra que no está
-                float jump = s[i][j - 1] - 0.5f;        // se saltó una del guion
+                float jump = s[i][j - 1] - (mute.get(from + j - 1) ? 0f : 0.5f);        // se saltó una del guion
                 float v = Math.max(0f, Math.max(diag, Math.max(extra, jump)));
                 s[i][j] = v;
                 if (v == 0f) continue;
@@ -175,14 +242,14 @@ public final class ScriptTracker {
 
                 // Solo cuenta si termina calzando en una de las dos últimas palabras dichas
                 if (i < m - 1 || like <= 0 || v != diag) continue;
-                int d = from + j - 1 - cursor;
+                int d = distance(from + j - 1);
                 if (!enough(d, hits[i][j], v, w.length())) continue;
                 float rank = v - 0.15f * Math.abs(d - 1) - (d < 0 ? 2f : 0f) - (m - i) * 0.5f;
                 if (rank > best) { best = rank; bestJ = from + j - 1; }
             }
         }
         if (bestJ < 0) return false;
-        int d = bestJ - cursor;
+        int d = distance(bestJ);
         int total = spoken + lastCount;
         // El reconocedor corrige palabras sobre la marcha: eso no es volver atrás
         if (d <= 0 && d >= -4) { maybe = -1; return false; }
@@ -195,6 +262,8 @@ public final class ScriptTracker {
         }
         maybe = -1;
         cursor = bestJ;
+        voicedMs = 0;
+        passed = false;
         spokenAtMove = total;
         return true;
     }
@@ -202,6 +271,7 @@ public final class ScriptTracker {
     /** Mientras más lejos el salto, más palabras seguidas tienen que calzar. */
     private static boolean enough(int d, int hits, float score, int len) {
         if (d == 0) return true;
+        if (d < 0) return hits >= 6 && score >= 9f;   // volver atrás por error molesta más que no volver
         if (d == 1) return hits >= 2 || len >= 4;
         if (d == 2) return hits >= 2 || len >= 5;
         if (d > 2 && d <= 5) return hits >= 2 && score >= 2.5f;
