@@ -13,6 +13,7 @@ else: print('no encontre '+sys.argv[1],file=sys.stderr)
 P
   sleep "${2:-2}"; }
 adb logcat -c
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb shell cmd locale set-app-locales $P --locales es-CL
 adb shell am start -W -n $P/.MainActivity; sleep 5; foto 1_inicio

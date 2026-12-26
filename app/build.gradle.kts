@@ -11,7 +11,7 @@ android {
         applicationId = "app.telepronto"
         minSdk = 29
         targetSdk = 34
-        versionCode = 17
+        versionCode = 18
         versionName = "2.8"
         // Celulares reales; deja fuera los emuladores para que la app pese menos
         ndk {

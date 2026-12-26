@@ -712,11 +712,14 @@ class PrompterActivity : AppCompatActivity() {
             if (!isDestroyed) {
                 toast(getString(if (ok) R.string.sub_saved else R.string.sub_error))
                 closeReview()
+                bindCamera()
             }
         }
         try {
             // Suelta el reproductor: algunos teléfonos no pueden abrir el video dos veces
             releasePlayer()
+            // Sin cámara ni fondo en movimiento, el teléfono trabaja solo en el video
+            cameraProvider?.unbindAll()
             Editor.export(this, Editor.buildSubtitled(Uri.fromFile(take), cues, settings.subStyle, settings.subPos), false, "_subtitulos", done)
         } catch (e: Throwable) {
             done(false)
