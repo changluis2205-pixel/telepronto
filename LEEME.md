@@ -1,6 +1,6 @@
 # Telepronto: teleprompter gratis para Android
 
-Grabación en calidad completa gratis, sin marca de agua, sin cuentas y sin internet. Los guiones se quedan en el teléfono.
+Grabación en calidad completa gratis, sin marca de agua y sin cuentas. Los guiones se quedan en el teléfono. Internet solo se usa una vez, para descargar la voz en español.
 
 ## Qué hace
 - Texto pegado arriba, cerca del lente, con una línea de lectura (franja verde) para que tus ojos parezcan mirar a cámara.
@@ -8,6 +8,7 @@ Grabación en calidad completa gratis, sin marca de agua, sin cuentas y sin inte
 - El video se guarda en la galería, en Movies/Telepronto. Sin marca de agua.
 - Cuenta regresiva de 3 s; el texto arranca solo al empezar a grabar.
 - Sigue tu voz palabra por palabra en guiones en español, sin internet (motor Vosk). En otros idiomas avanza según el volumen.
+- Subtítulos con el texto del guion: tres estilos y tres posiciones. Guarda el original y una copia con subtítulos.
 - Tocar el texto lo pausa o lo reanuda; arrastrarlo con el dedo sirve para retroceder o adelantar.
 - Velocidad y tamaño de letra se ajustan en vivo, también mientras grabas.
 - Control remoto: un botón Bluetooth de selfie (de los baratos) o los botones de volumen.

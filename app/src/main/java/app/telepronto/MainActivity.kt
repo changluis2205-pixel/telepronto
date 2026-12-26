@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRecord).setOnClickListener { launch(false) }
         findViewById<android.view.View>(R.id.btnAudio).setOnClickListener { launch(false, audio = true) }
 
+        setupMenu()
         slider(R.id.sFont, settings.fontSize) { settings.fontSize = it }
         slider(R.id.sSpeed, settings.speed) { settings.speed = it }
         slider(R.id.sMargin, settings.margin) { settings.margin = it }
@@ -240,6 +241,86 @@ class MainActivity : AppCompatActivity() {
         persist()
         val s = current ?: return
         if (s.body.isBlank()) { toast(getString(R.string.write_first)); return }
+        if (settings.voice && !VoiceModel.ready(this) && ScriptTracker.isSpanish(s.body)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.voice_title)
+                .setMessage(R.string.voice_ask)
+                .setNegativeButton(R.string.voice_skip) { _, _ -> openPrompter(s, practice, audio) }
+                .setPositiveButton(R.string.voice_download) { _, _ -> downloadVoice { openPrompter(s, practice, audio) } }
+                .show()
+            return
+        }
+        openPrompter(s, practice, audio)
+    }
+
+    // ---------- Menú lateral ----------
+
+    private fun setupMenu() {
+        val drawer = findViewById<androidx.drawerlayout.widget.DrawerLayout>(R.id.drawer)
+        val nav = findViewById<com.google.android.material.navigation.NavigationView>(R.id.nav)
+        findViewById<android.view.View>(R.id.btnMenu).setOnClickListener {
+            hideKeyboard()
+            drawer.open()
+        }
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        nav.menu.findItem(R.id.navVersion).title = "Telepronto $version"
+        nav.setNavigationItemSelectedListener {
+            drawer.close()
+            when (it.itemId) {
+                R.id.navVideos -> startActivity(Intent(this, VideosActivity::class.java))
+                R.id.navVoice -> if (VoiceModel.ready(this)) toast(getString(R.string.voice_ready)) else downloadVoice { }
+                R.id.navHelp -> info(R.string.nav_help, R.string.help_text)
+                R.id.navPrivacy -> info(R.string.nav_privacy, R.string.privacy_text)
+                R.id.navShare -> startActivity(Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, SHARE_URL)), null))
+            }
+            true
+        }
+        val back = object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = drawer.close()
+        }
+        onBackPressedDispatcher.addCallback(this, back)
+        drawer.addDrawerListener(object : androidx.drawerlayout.widget.DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(v: android.view.View) { back.isEnabled = true }
+            override fun onDrawerClosed(v: android.view.View) { back.isEnabled = false }
+        })
+    }
+
+    private fun hideKeyboard() {
+        currentFocus?.let {
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0)
+        }
+    }
+
+    private fun info(title: Int, message: Int) {
+        MaterialAlertDialogBuilder(this).setTitle(title).setMessage(message).setPositiveButton(R.string.understood, null).show()
+    }
+
+    private fun downloadVoice(then: () -> Unit) {
+        val d = resources.displayMetrics.density
+        val bar = com.google.android.material.progressindicator.LinearProgressIndicator(this).apply { max = 100 }
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding((24 * d).toInt(), (20 * d).toInt(), (24 * d).toInt(), 0)
+            addView(bar)
+        }
+        var cancel: () -> Unit = {}
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.voice_downloading)
+            .setMessage(R.string.voice_once)
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton(R.string.cancel) { _, _ -> cancel() }
+            .show()
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        cancel = VoiceModel.download(this, { bar.setProgressCompat(it, true) }) { ok ->
+            if (isDestroyed) return@download
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            dialog.dismiss()
+            if (ok) { toast(getString(R.string.voice_ready)); then() } else info(R.string.voice_title, R.string.voice_failed)
+        }
+    }
+
+    private fun openPrompter(s: Script, practice: Boolean, audio: Boolean) {
         startActivity(
             Intent(this, PrompterActivity::class.java)
                 .putExtra("id", s.id)
@@ -249,5 +330,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        // Cuando esté en Google Play, cambiar por el enlace de la ficha
+        const val SHARE_URL = "https://github.com/changluis2205-pixel/telepronto/releases/download/ultima/Telepronto.apk"
+    }
 
 }

@@ -113,6 +113,9 @@ class PrompterActivity : AppCompatActivity() {
     private var follow: VoiceFollow? = null
     private var needFollow = false
     private var glide = 0f
+    private var takeId = 0
+    private var cues: List<ScriptTracker.Cue> = emptyList()
+    private lateinit var subView: SubtitleView
 
     private var touching = false
     private var touchY = 0
@@ -202,6 +205,7 @@ class PrompterActivity : AppCompatActivity() {
         reviewLayer = findViewById(R.id.reviewLayer)
         reviewVideo = findViewById(R.id.reviewVideo)
         setupReview()
+        setupSubtitles()
         btnSave = findViewById(R.id.btnSave)
         btnRetake = findViewById(R.id.btnRetake)
         reviewTitle = findViewById(R.id.reviewTitle)
@@ -210,7 +214,7 @@ class PrompterActivity : AppCompatActivity() {
 
         val body = ScriptStore(this).get(intent.getStringExtra("id"))?.body ?: ""
         text.setText(body, TextView.BufferType.SPANNABLE)
-        if (voiceOn && ScriptTracker.isSpanish(body)) {
+        if (voiceOn && VoiceModel.ready(this) && ScriptTracker.isSpanish(body)) {
             VoiceModel.load(this) { m ->
                 if (isDestroyed) return@load
                 if (m == null) { toast(getString(R.string.voice_fallback)); return@load }
@@ -349,6 +353,8 @@ class PrompterActivity : AppCompatActivity() {
         syncTracker()
         val src = if (practice || audioMode) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.CAMCORDER
         lateinit var f: VoiceFollow
+        val id = takeId
+        val body = text.text.toString()
         f = VoiceFollow(m, tr, src, { scrolling && !touching }, { onLevel(it) }, {
             main.post {
                 if (follow === f) {
@@ -357,9 +363,53 @@ class PrompterActivity : AppCompatActivity() {
                     if (practice) startLevelMeter()
                 }
             }
-        })
+        }, { words, began -> if (!practice && !audioMode) makeCues(id, body, m, words, began) })
         follow = f
         f.start()
+    }
+
+    /** Arma los subtítulos con las palabras del guion. Corre en el hilo de la voz. */
+    private fun makeCues(id: Int, body: String, m: org.vosk.Model, words: List<HeardWord>, began: Long) {
+        val list = try {
+            ScriptTracker.subtitles(
+                body, VoskVocabulary(m), words.map { it.word },
+                LongArray(words.size) { words[it].start }, LongArray(words.size) { words[it].end }
+            )
+        } catch (e: Throwable) { emptyList() }
+        main.post {
+            if (isDestroyed || id != takeId) return@post
+            // Pasa del reloj del micrófono al del video
+            val shift = began - recStart
+            for (c in list) {
+                c.start = (c.start + shift).coerceAtLeast(0)
+                c.end = (c.end + shift).coerceAtLeast(c.start)
+                for (i in c.at.indices) c.at[i] = c.at[i] + shift
+            }
+            cues = list
+            refreshSubtitles()
+        }
+    }
+
+    private fun refreshSubtitles() {
+        val on = cues.isNotEmpty() && !audioMode
+        findViewById<View>(R.id.subRow).visibility = if (on) View.VISIBLE else View.GONE
+        subView.cues = cues
+        subView.style = if (on) settings.subStyle else SubtitleArt.NONE
+        subView.position = settings.subPos
+        subView.invalidate()
+        val chips = intArrayOf(R.id.sub0, R.id.sub1, R.id.sub2, R.id.sub3)
+        findViewById<com.google.android.material.chip.ChipGroup>(R.id.subStyles).check(chips[settings.subStyle.coerceIn(0, 3)])
+        val pos = findViewById<Button>(R.id.subPos)
+        pos.setText(when (settings.subPos) { 1 -> R.string.sub_middle; 2 -> R.string.sub_top; else -> R.string.sub_bottom })
+        pos.isEnabled = settings.subStyle != 0
+    }
+
+    private fun setupSubtitles() {
+        subView = findViewById(R.id.subView)
+        listOf(R.id.sub0, R.id.sub1, R.id.sub2, R.id.sub3).forEachIndexed { i, chip ->
+            findViewById<View>(chip).setOnClickListener { settings.subStyle = i; refreshSubtitles() }
+        }
+        findViewById<View>(R.id.subPos).setOnClickListener { settings.subPos = (settings.subPos + 1) % 3; refreshSubtitles() }
     }
 
     private fun stopFollow() {
@@ -497,6 +547,8 @@ class PrompterActivity : AppCompatActivity() {
     private fun startRecording() {
         val vc = videoCapture ?: return
         if (take.exists()) take.delete()
+        takeId++
+        cues = emptyList()
         val out = FileOutputOptions.Builder(take).build()
         var pending = vc.output.prepareRecording(this, out)
         if (has(Manifest.permission.RECORD_AUDIO)) pending = pending.withAudioEnabled()
@@ -531,6 +583,8 @@ class PrompterActivity : AppCompatActivity() {
 
     private fun showReview() {
         reviewLayer.visibility = View.VISIBLE
+        btnRetake.isEnabled = true
+        refreshSubtitles()
         btnSave.isEnabled = true
         btnSave.setText(R.string.save_gallery)
         reviewTitle.setText(if (audioMode) R.string.review_audio else R.string.review_take)
@@ -555,7 +609,8 @@ class PrompterActivity : AppCompatActivity() {
             val p = player ?: return
             if (!seeking && p.duration > 0) reviewSeek.progress = (p.currentPosition * 1000 / p.duration).toInt()
             showReviewTime()
-            main.postDelayed(this, 100)
+            subView.show(p.currentPosition, p.videoSize.width, p.videoSize.height)
+            main.postDelayed(this, 50)
         }
     }
 
@@ -629,20 +684,43 @@ class PrompterActivity : AppCompatActivity() {
     private fun saveTake() {
         btnSave.isEnabled = false
         btnSave.setText(R.string.saving)
+        btnRetake.isEnabled = false
         player?.pause()
         Thread {
             val ok = Gallery.save(this, currentTake, audio = audioMode) != null
             runOnUiThread {
-                if (ok) {
+                if (ok && !audioMode && cues.isNotEmpty() && settings.subStyle != SubtitleArt.NONE) {
+                    saveSubtitled()
+                } else if (ok) {
                     toast(getString(if (audioMode) R.string.audio_saved else R.string.video_saved))
                     closeReview()
                 } else {
                     toast(getString(R.string.save_error))
                     btnSave.isEnabled = true
+                    btnRetake.isEnabled = true
                     btnSave.setText(R.string.save_gallery)
                 }
             }
         }.start()
+    }
+
+    /** El original ya está en la galería; esto agrega una copia con subtítulos. */
+    private fun saveSubtitled() {
+        btnSave.setText(R.string.sub_making)
+        findViewById<View>(R.id.subRow).visibility = View.GONE
+        val done = { ok: Boolean ->
+            if (!isDestroyed) {
+                toast(getString(if (ok) R.string.sub_saved else R.string.sub_error))
+                closeReview()
+            }
+        }
+        try {
+            // Suelta el reproductor: algunos teléfonos no pueden abrir el video dos veces
+            releasePlayer()
+            Editor.export(this, Editor.buildSubtitled(Uri.fromFile(take), cues, settings.subStyle, settings.subPos), false, "_subtitulos", done)
+        } catch (e: Throwable) {
+            done(false)
+        }
     }
 
     /** Recibe un nivel de 0 a 1 y decide si estás hablando, adaptándose al ruido del lugar. */

@@ -15,9 +15,11 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -25,6 +27,7 @@ import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteOrder
@@ -252,6 +255,13 @@ object Editor {
         val b = Composition.Builder(EditedMediaItemSequence(items))
         if (withCard) b.experimentalSetForceAudioTrack(true)
         return b.build()
+    }
+
+    /** Copia del video con los subtítulos dibujados. */
+    fun buildSubtitled(uri: Uri, cues: List<ScriptTracker.Cue>, style: Int, position: Int): Composition {
+        val overlay = OverlayEffect(ImmutableList.of<TextureOverlay>(SubtitleOverlay(cues, style, position)))
+        val item = EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(Effects(emptyList(), listOf<Effect>(overlay))).build()
+        return Composition.Builder(EditedMediaItemSequence(listOf(item))).build()
     }
 
     /** Une varias grabaciones en una sola, en el orden dado. */

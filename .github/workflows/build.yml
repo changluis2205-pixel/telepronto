@@ -27,6 +27,15 @@ jobs:
         with:
           name: Telepronto-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar el modelo de voz (solo la primera vez)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view voz-es >/dev/null 2>&1; then
+            curl -fL --retry 3 -o voz-es.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip
+            unzip -tq voz-es.zip
+            gh release create voz-es voz-es.zip --prerelease --title "Voz en español" --notes "Modelo Vosk vosk-model-small-es-0.42 (licencia Apache 2.0). Lo descarga la app."
+          fi
       - name: Publicar APK con enlace directo
         env:
           GH_TOKEN: ${{ github.token }}

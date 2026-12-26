@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="none">
+        <item android:id="@+id/navVideos" android:icon="@drawable/ic_videos" android:title="@string/nav_videos" />
+        <item android:id="@+id/navVoice" android:icon="@drawable/ic_mic" android:title="@string/nav_voice" />
+        <item android:id="@+id/navHelp" android:icon="@drawable/ic_play" android:title="@string/nav_help" />
+        <item android:id="@+id/navShare" android:icon="@drawable/ic_share" android:title="@string/nav_share" />
+        <item android:id="@+id/navPrivacy" android:icon="@drawable/logo_mark" android:title="@string/nav_privacy" />
+    </group>
+    <group android:id="@+id/navInfo">
+        <item android:id="@+id/navVersion" android:enabled="false" android:title="Telepronto" />
+    </group>
+</menu>

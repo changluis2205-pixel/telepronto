@@ -11,8 +11,8 @@ android {
         applicationId = "app.telepronto"
         minSdk = 29
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.7.4"
+        versionCode = 17
+        versionName = "2.8"
         // Celulares reales; deja fuera los emuladores para que la app pese menos
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -33,34 +33,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // Comprime el código y el motor de voz dentro de la APK
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+        dex { useLegacyPackaging = true }
+    }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
-
-// Modelo de voz en español (Vosk, licencia Apache 2.0). Se descarga al compilar y queda dentro de la app.
-val vozAssets = layout.buildDirectory.dir("voz-assets")
-val descargarVoz by tasks.registering {
-    val out = vozAssets.get().asFile
-    val tmp = layout.buildDirectory.file("voz-es.zip").get().asFile
-    outputs.dir(out)
-    doLast {
-        val name = "vosk-model-small-es-0.42"
-        tmp.parentFile.mkdirs()
-        val con = uri("https://alphacephei.com/vosk/models/$name.zip").toURL().openConnection()
-        con.connectTimeout = 30_000
-        con.readTimeout = 60_000
-        con.getInputStream().use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-        out.deleteRecursively()
-        copy {
-            from(zipTree(tmp))
-            into(out)
-            eachFile { path = path.replaceFirst(name, "voz-es") }
-            includeEmptyDirs = false
-        }
-        check(File(out, "voz-es/am/final.mdl").exists()) { "El modelo de voz quedó incompleto" }
-    }
-}
-android.sourceSets.getByName("main").assets.srcDir(vozAssets)
-tasks.named("preBuild") { dependsOn(descargarVoz) }
 
 dependencies {
     implementation("net.java.dev.jna:jna:5.18.1@aar")

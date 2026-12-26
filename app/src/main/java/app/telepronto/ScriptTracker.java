@@ -279,6 +279,139 @@ public final class ScriptTracker {
         return hits >= 4 && score >= 6f;
     }
 
+    /** Calce de toda la toma con el guion (permite saltos y repeticiones). -1: no está en el guion. */
+    private int[] bestFit(List<String> h) {
+        int m = h.size(), n = words.size();
+        int[] out = new int[m];
+        Arrays.fill(out, -1);
+        if (m == 0 || n == 0) return out;
+        float[] prev = new float[n];                  // mejor puntaje estando en cada palabra
+        Arrays.fill(prev, Float.NEGATIVE_INFINITY);
+        int[][] from = new int[m][n];                 // -2: palabra suelta; si no, posición anterior (-1: inicio)
+        float start = 0f;
+        for (int i = 0; i < m; i++) {
+            int top = -1;
+            float topScore = start;
+            for (int j = 0; j < n; j++) if (prev[j] > topScore) { topScore = prev[j]; top = j; }
+            float[] now = new float[n];
+            String w = h.get(i);
+            for (int j = 0; j < n; j++) {
+                now[j] = prev[j] - 0.5f;
+                from[i][j] = -2;
+                float like = similarity(w, words.get(j));
+                if (like <= 0) continue;
+                float gain = like * (w.length() <= 3 ? 1f : 2f);
+                float best = topScore - 5f;           // salto a otra parte del guion
+                int at = top;
+                float near = 0f;
+                for (int g = 1; g <= 8 && j - g >= -1; g++) {
+                    float p = j - g >= 0 ? prev[j - g] : start;
+                    if (p - near > best) { best = p - near; at = j - g; }
+                    if (j - g >= 0 && !mute.get(j - g)) near += 0.4f;
+                }
+                if (best + gain > now[j]) { now[j] = best + gain; from[i][j] = at; }
+            }
+            prev = now;
+            start -= 0.5f;
+        }
+        int j = 0;
+        for (int k = 1; k < n; k++) if (prev[k] > prev[j]) j = k;
+        if (prev[j] <= start) return out;
+        for (int i = m - 1; i >= 0 && j >= 0; i--) {
+            if (from[i][j] == -2) continue;
+            out[i] = j;
+            j = from[i][j];
+        }
+        return out;
+    }
+
+    /** Para tomas larguísimas: usa menos memoria, siguiendo palabra por palabra. */
+    private int[] liveFit(List<String> h) {
+        int[] out = new int[h.size()];
+        Arrays.fill(out, -1);
+        for (int i = 0; i < h.size(); i++)
+            if (hear(h.get(i), true)) out[i] = cursor;
+        return out;
+    }
+
+    // ---- Subtítulos: texto del guion con el momento en que se dijo cada palabra ----
+
+    /** Una frase corta en pantalla. from/to marcan cada palabra dentro de text; at, cuándo empieza (ms). */
+    public static final class Cue {
+        public long start, end;
+        public String text = "";
+        public final List<int[]> spans = new ArrayList<>();
+        public final List<Long> at = new ArrayList<>();
+    }
+
+    /** heard: palabras reconocidas en orden; s y e: inicio y fin en milisegundos. */
+    public static List<Cue> subtitles(String text, Vocabulary vocab, List<String> heard, long[] s, long[] e) {
+        ScriptTracker t = new ScriptTracker(text, vocab);
+        List<String> h = new ArrayList<>();
+        List<Integer> src = new ArrayList<>();
+        List<long[]> said = new ArrayList<>();            // {palabra del guion, inicio, fin}
+        for (int i = 0; i < heard.size(); i++) {
+            if (heard.get(i).startsWith("[")) continue;
+            h.add(plain(heard.get(i)));
+            src.add(i);
+        }
+        int[] fit = (long) h.size() * t.words.size() <= 9_000_000L ? t.bestFit(h) : t.liveFit(h);
+        for (int i = 0; i < fit.length; i++)
+            if (fit[i] >= 0) said.add(new long[]{fit[i], s[src.get(i)], e[src.get(i)]});
+
+        // Rellena las palabras que el motor no conoce o no oyó, si el hueco es corto
+        List<long[]> all = new ArrayList<>();
+        for (long[] x : said) {
+            if (!all.isEmpty()) {
+                long[] p = all.get(all.size() - 1);
+                int gap = (int) (x[0] - p[0]) - 1;
+                if (gap > 0 && gap <= 5 && x[1] - p[2] < 4000) {
+                    long a = p[2], b = Math.max(x[1], a);
+                    for (int g = 1; g <= gap; g++)
+                        all.add(new long[]{p[0] + g, a + (b - a) * (g - 1) / gap, a + (b - a) * g / gap});
+                }
+            }
+            all.add(x);
+        }
+
+        List<Cue> out = new ArrayList<>();
+        Cue c = null;
+        long prevWord = -9, prevEnd = 0;
+        int prevChunk = -1;
+        for (long[] x : all) {
+            int a = t.starts.get((int) x[0]), b = a;
+            while (a > 0 && !Character.isWhitespace(text.charAt(a - 1))) a--;
+            while (b < text.length() && !Character.isWhitespace(text.charAt(b))) b++;
+            boolean next = x[0] == prevWord + 1;
+            if (c != null && next && a == prevChunk) {    // otro pedazo de la misma palabra
+                c.end = x[2];
+            } else {
+                String word = text.substring(a, b);
+                if (c == null || !next || x[1] - prevEnd > 700 || c.text.length() + 1 + word.length() > 28
+                        || c.spans.size() >= 6 || c.text.matches("(?s).*[.?!…:;][\"»)]?$")
+                        || (c.text.endsWith(",") && c.text.length() > 12)) {
+                    c = new Cue();
+                    c.start = x[1];
+                    out.add(c);
+                }
+                if (!c.text.isEmpty()) c.text += " ";
+                c.spans.add(new int[]{c.text.length(), c.text.length() + word.length()});
+                c.at.add(x[1]);
+                c.text += word;
+                c.end = x[2];
+            }
+            prevChunk = a;
+            prevWord = x[0];
+            prevEnd = x[2];
+        }
+        for (int i = 0; i < out.size(); i++) {
+            long limit = i + 1 < out.size() ? out.get(i + 1).start : Long.MAX_VALUE;
+            Cue q = out.get(i);
+            q.end = Math.max(q.start + 1, Math.min(q.end + 350, limit));
+        }
+        return out;
+    }
+
     static float similarity(String a, String b) {
         if (a.equals(b)) return 1f;
         int max = Math.max(a.length(), b.length());
